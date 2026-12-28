@@ -1,0 +1,314 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --canvas: #f5f0e9;
+    --surface: rgba(255, 253, 250, 0.66);
+    --surface-strong: rgba(255, 253, 250, 0.84);
+    --surface-subtle: rgba(242, 235, 225, 0.56);
+    --border-hairline: rgba(38, 33, 29, 0.08);
+    --glass-border: rgba(255, 255, 255, 0.78);
+    --glass-highlight: rgba(255, 255, 255, 0.9);
+    --text-primary: #241f1c;
+    --text-secondary: #534941;
+    --text-muted: #786d63;
+    --accent: #3d3160;
+    --accent-warm: #a66c27;
+    --accent-soft: rgba(61, 49, 96, 0.09);
+    --tone-honey: rgba(252, 236, 212, 0.62);
+    --tone-sage: rgba(223, 240, 228, 0.62);
+    --tone-lavender: rgba(232, 225, 246, 0.64);
+    --tone-rose: rgba(247, 225, 226, 0.62);
+    --shadow-cozy:
+      inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      0 2px 6px rgba(48, 36, 28, 0.04),
+      0 14px 36px -18px rgba(48, 36, 28, 0.14);
+    --shadow-cozy-hover:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 6px 16px rgba(48, 36, 28, 0.07),
+      0 22px 44px -18px rgba(48, 36, 28, 0.2);
+    --font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  .dark {
+    --canvas: #0f0d18;
+    --surface: rgba(28, 23, 40, 0.64);
+    --surface-strong: rgba(34, 28, 49, 0.82);
+    --surface-subtle: rgba(42, 35, 60, 0.56);
+    --border-hairline: rgba(243, 238, 231, 0.09);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --glass-highlight: rgba(255, 255, 255, 0.09);
+    --text-primary: #f5f0ea;
+    --text-secondary: #cfc6bc;
+    --text-muted: #9e938a;
+    --accent: #c8b8f2;
+    --accent-warm: #e4b872;
+    --accent-soft: rgba(200, 184, 242, 0.14);
+    --tone-honey: rgba(66, 48, 30, 0.55);
+    --tone-sage: rgba(29, 51, 43, 0.55);
+    --tone-lavender: rgba(49, 39, 76, 0.58);
+    --tone-rose: rgba(62, 35, 48, 0.55);
+    --shadow-cozy:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 4px 10px rgba(0, 0, 0, 0.28),
+      0 18px 42px -18px rgba(0, 0, 0, 0.6);
+    --shadow-cozy-hover:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 8px 20px rgba(0, 0, 0, 0.36),
+      0 26px 50px -18px rgba(0, 0, 0, 0.72);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Living cozy aurora backdrop for pearlescent frosted-glass depth */
+.aurora-canvas {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(at 8% 6%, rgba(252, 224, 194, 0.72) 0px, transparent 48%),
+    radial-gradient(at 88% 12%, rgba(224, 212, 248, 0.74) 0px, transparent 46%),
+    radial-gradient(at 72% 72%, rgba(212, 238, 223, 0.62) 0px, transparent 48%),
+    radial-gradient(at 18% 82%, rgba(249, 218, 223, 0.56) 0px, transparent 46%);
+  background-attachment: fixed;
+}
+
+.dark .aurora-canvas {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(at 10% 8%, rgba(88, 56, 36, 0.52) 0px, transparent 46%),
+    radial-gradient(at 86% 10%, rgba(56, 42, 102, 0.62) 0px, transparent 46%),
+    radial-gradient(at 74% 78%, rgba(26, 62, 58, 0.48) 0px, transparent 48%),
+    radial-gradient(at 18% 80%, rgba(74, 34, 58, 0.46) 0px, transparent 46%);
+  background-attachment: fixed;
+}
+
+/* Primary frosted glass surface */
+.glass-panel,
+.cozy-card {
+  background: var(--surface);
+  backdrop-filter: blur(22px) saturate(148%);
+  -webkit-backdrop-filter: blur(22px) saturate(148%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-cozy);
+}
+
+.glass-strong {
+  background: var(--surface-strong);
+  backdrop-filter: blur(26px) saturate(155%);
+  -webkit-backdrop-filter: blur(26px) saturate(155%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-cozy);
+}
+
+.glass-subtle {
+  background: var(--surface-subtle);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  border: 1px solid var(--glass-border);
+}
+
+.cozy-card-hover {
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms ease;
+}
+
+.cozy-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-cozy-hover);
+}
+
+.cozy-tone-honey {
+  background: var(--tone-honey);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-cozy);
+}
+
+.cozy-tone-sage {
+  background: var(--tone-sage);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-cozy);
+}
+
+.cozy-tone-lavender {
+  background: var(--tone-lavender);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-cozy);
+}
+
+.cozy-tone-rose {
+  background: var(--tone-rose);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-cozy);
+}
+
+/* Soft ambient dot grain overlay inside sanctuary */
+.cozy-paper-bg {
+  background-image:
+    radial-gradient(rgba(38, 33, 29, 0.032) 1px, transparent 1px),
+    radial-gradient(at 8% 6%, rgba(252, 224, 194, 0.72) 0px, transparent 48%),
+    radial-gradient(at 88% 12%, rgba(224, 212, 248, 0.74) 0px, transparent 46%),
+    radial-gradient(at 72% 72%, rgba(212, 238, 223, 0.62) 0px, transparent 48%),
+    radial-gradient(at 18% 82%, rgba(249, 218, 223, 0.56) 0px, transparent 46%);
+  background-size: 32px 32px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-attachment: scroll, fixed, fixed, fixed, fixed;
+}
+
+.dark .cozy-paper-bg {
+  background-image:
+    radial-gradient(rgba(243, 238, 231, 0.032) 1px, transparent 1px),
+    radial-gradient(at 10% 8%, rgba(88, 56, 36, 0.52) 0px, transparent 46%),
+    radial-gradient(at 86% 10%, rgba(56, 42, 102, 0.62) 0px, transparent 46%),
+    radial-gradient(at 74% 78%, rgba(26, 62, 58, 0.48) 0px, transparent 48%),
+    radial-gradient(at 18% 80%, rgba(74, 34, 58, 0.46) 0px, transparent 46%);
+  background-size: 32px 32px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-attachment: scroll, fixed, fixed, fixed, fixed;
+}
+
+/* Subtle astronomical keyframe animations */
+@keyframes orbit-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes orbit-spin-reverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes shimmer-sweep {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes float-gentle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes aurora-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(18px, -14px, 0) scale(1.05); }
+}
+
+.animate-orbit-slow {
+  animation: orbit-spin 42s linear infinite;
+}
+
+.animate-orbit-reverse {
+  animation: orbit-spin-reverse 28s linear infinite;
+}
+
+.animate-float-gentle {
+  animation: float-gentle 7s ease-in-out infinite;
+}
+
+.animate-aurora {
+  animation: aurora-drift 18s ease-in-out infinite;
+}
+
+.text-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--text-primary) 0%,
+    var(--accent-warm) 48%,
+    var(--accent) 78%,
+    var(--text-primary) 100%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer-sweep 11s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-orbit-slow,
+  .animate-orbit-reverse,
+  .animate-float-gentle,
+  .animate-aurora,
+  .text-shimmer {
+    animation: none !important;
+  }
+  .cozy-card-hover:hover {
+    transform: none;
+  }
+  .text-shimmer {
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+/* Animated glass of water waves & rising bubbles */
+@keyframes water-wave {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes water-wave-slow {
+  0% { transform: translateX(-50%); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes bubble-rise {
+  0% { transform: translateY(0) scale(0.8); opacity: 0; }
+  25% { opacity: 0.7; }
+  85% { opacity: 0.45; }
+  100% { transform: translateY(-76px) scale(1.1); opacity: 0; }
+}
+
+.animate-water-wave {
+  animation: water-wave 4.2s linear infinite;
+}
+
+.animate-water-wave-slow {
+  animation: water-wave-slow 6.4s linear infinite;
+}
+
+.animate-bubble {
+  animation: bubble-rise 3.6s ease-in infinite;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-water-wave,
+  .animate-water-wave-slow,
+  .animate-bubble {
+    animation: none !important;
+  }
+}
+

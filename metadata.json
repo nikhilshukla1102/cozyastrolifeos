@@ -1,0 +1,6 @@
+{
+  "name": "Jyotish Kendra",
+  "description": "Open-source Vedic astrology observatory with real astronomical ephemeris calculations, interactive 3D planetary orrery, divisional charts, Dashas, Panchang, and Google Maps birthplace precision.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

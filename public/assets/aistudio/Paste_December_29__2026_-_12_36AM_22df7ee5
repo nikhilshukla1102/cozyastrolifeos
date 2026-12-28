@@ -1,0 +1,1156 @@
+# ROLE & OBJECTIVE
+
+Act as a senior full-stack software architect, open-source researcher, Python developer, astronomical calculation engineer, Vedic astrology domain researcher, UI/UX designer and technical documentation specialist.
+
+Your objective is to research, architect, develop, test and document a complete professional-grade Vedic astrology application using existing open-source technologies.
+
+The application should eventually compete with platforms such as AstroSage, Jagannatha Hora, Drik Panchang, Parashara's Light and other professional astrology software.
+
+## 1. Non-Negotiable Requirements
+
+- Zero dependency on paid astrology APIs.
+- Target zero recurring infrastructure costs during initial development.
+- Reuse existing reliable open-source calculation engines wherever possible.
+- Do not reinvent calculations that have already been implemented correctly.
+- No dummy data, simulated planetary positions or placeholder calculations.
+- No hardcoded astrological results.
+- No AI-generated mathematical formulas without verification.
+- Prioritize accuracy, modularity, scalability and maintainability.
+- Support commercial deployment where licensing permits.
+- Never copy proprietary source code, copyrighted interpretations or restricted datasets.
+- Clearly distinguish astronomical calculations from traditional astrological interpretations.
+- Do not consider a feature complete until it has been tested.
+
+# PHASE 1 — OPEN-SOURCE RESEARCH
+
+## 2. Research Existing Repositories
+
+Start by thoroughly investigating the following resources:
+
+- PyJHora: https://github.com/ArkOne-Softwares/pyjhora
+- Swiss Ephemeris: https://www.astro.com/swisseph/
+- Astronomy Engine: https://github.com/cosinekitty/astronomy
+- Vedic Calc: https://github.com/atolat/vedic-calc
+- PyJHora REST API: https://github.com/risavkafle/-pyjhora-vedic-astrology-api
+- Skyfield
+- Astropy
+- Other open-source Vedic astrology, Jyotish, Jaimini, KP astrology and Panchang repositories.
+
+Treat these as initial research candidates. Verify that every repository exists, is accessible and provides the claimed functionality.
+
+Search GitHub, GitLab, PyPI, npm, official documentation, research papers, developer discussions and public technical resources.
+
+For every relevant repository, document:
+
+- Repository name and URL.
+- Developer or organization.
+- Programming language.
+- Latest release and maintenance status.
+- License and commercial usage restrictions.
+- Dependencies and installation requirements.
+- Supported calculations.
+- Unsupported calculations.
+- Available documentation.
+- Calculation accuracy and known limitations.
+- Existing tests.
+- Performance considerations.
+- Relevant source files and functions.
+- Integration complexity.
+- Whether to import, fork, adapt or independently implement.
+- Reason for selecting or rejecting the repository.
+
+Inspect actual source code, not just README descriptions.
+
+Create a repository comparison matrix and select the best combination of technologies.
+
+## 3. Research Famous Astrology Applications
+
+Investigate:
+
+- AstroSage
+- Jagannatha Hora
+- Drik Panchang
+- Parashara's Light
+- Astro.com
+- Astro-Seek
+- Other popular Vedic and Western astrology applications.
+
+For each application, investigate publicly available information regarding:
+
+- Features and calculation capabilities.
+- Known technology stack.
+- Astronomical calculation engines.
+- Use of Swiss Ephemeris or other libraries, if publicly confirmed.
+- Architecture and implementation approach, where documented.
+- Chart rendering.
+- Dasha presentation.
+- User experience.
+- Pricing and monetization.
+- User complaints and missing features.
+- Opportunities for differentiation.
+
+Provide source links for every significant technical claim.
+
+Classify findings as:
+
+1. Verified through official documentation.
+2. Verified through public source code.
+3. Reasonable technical inference.
+4. Unknown or not publicly disclosed.
+
+Never claim that a famous application uses a particular library unless there is credible supporting evidence.
+
+Do not scrape restricted websites, bypass access controls or reverse-engineer proprietary software unlawfully.
+
+Create:
+
+`docs/research/COMPETITOR_RESEARCH.md`
+
+`docs/research/OPEN_SOURCE_RESEARCH.md`
+
+`docs/research/FEATURE_COMPARISON.md`
+
+`docs/research/SOURCE_REGISTRY.md`
+
+# PHASE 2 — LICENSING AND TECHNOLOGY SELECTION
+
+## 4. Open-Source License Audit
+
+Before integrating any library, investigate:
+
+- MIT
+- Apache 2.0
+- BSD
+- GPL
+- LGPL
+- AGPL
+- Commercial and dual licensing.
+
+Specifically investigate Swiss Ephemeris and PyJHora licensing and their dependencies.
+
+Determine whether the application can remain proprietary while using each dependency.
+
+Do not assume that exposing an AGPL library through a REST API automatically removes licensing obligations.
+
+Provide two architecture options:
+
+### Option A — Open-source application
+
+Use suitable copyleft libraries while complying with their licenses.
+
+### Option B — Proprietary commercial application
+
+Use permissively licensed astronomical engines and independently implemented Vedic calculation modules where necessary.
+
+Compare development time, accuracy, licensing obligations, costs and maintenance requirements.
+
+Request approval before adopting a license that conflicts with the intended commercial business model.
+
+Create:
+
+`docs/LICENSING.md`
+
+`docs/THIRD_PARTY_NOTICES.md`
+
+`docs/DEPENDENCY_INVENTORY.md`
+
+# PHASE 3 — SYSTEM ARCHITECTURE
+
+## 5. Preferred Technology Stack
+
+Evaluate the following stack and modify it only when technically justified.
+
+### Frontend
+
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- shadcn/ui
+- SVG-based interactive chart rendering
+- Progressive Web App support
+
+### Backend
+
+- Python
+- FastAPI
+- Pydantic
+- Modular astrology calculation services
+- REST API
+- OpenAPI documentation
+
+### Calculation Engine
+
+- PyJHora, subject to license approval.
+- Swiss Ephemeris, subject to license approval.
+- Astronomy Engine as a permissively licensed alternative.
+- Independently implemented rule-based calculations where necessary.
+
+### Database and Authentication
+
+- Firebase Authentication
+- Firestore
+- Local caching
+- Anonymous guest mode
+
+### Deployment
+
+- Cloudflare Pages for frontend.
+- Oracle Always Free VM or another verified free-tier Python hosting option.
+- Docker for reproducible backend deployment.
+- GitHub for source control.
+- GitHub Actions for testing.
+
+Verify current free-tier restrictions, billing requirements, resource limits and deployment compatibility.
+
+Do not enable paid services without explicit approval.
+
+## 6. Architecture Principles
+
+Separate the application into independent layers:
+
+1. User interface.
+2. API communication.
+3. Birth data normalization.
+4. Astronomical calculation engine.
+5. Vedic astrology calculation engine.
+6. Traditional interpretation engine.
+7. Chart visualization.
+8. Data storage and caching.
+9. Authentication.
+10. Reporting and export.
+
+Use adapter interfaces so calculation libraries can be replaced without rewriting the frontend.
+
+Create a versioned calculation engine.
+
+Every calculation result must record its engine version and calculation settings.
+
+# PHASE 4 — COMPLETE ASTROLOGY CALCULATION ENGINE
+
+## 7. Birth Data and Location Engine
+
+Implement:
+
+- Date of birth.
+- Exact time of birth.
+- Birthplace.
+- Latitude and longitude.
+- Historical timezone.
+- Daylight saving time.
+- UTC conversion.
+- Julian Day conversion.
+- Gregorian and Julian calendar handling where supported.
+- Unknown birth time mode.
+- Manual coordinate selection.
+- Offline birthplace database using properly licensed GeoNames data or equivalent.
+- TimezoneFinder and IANA timezone database integration.
+
+Handle ambiguous historical timezones and invalid birth details explicitly.
+
+Never silently substitute the current timezone for the historical birth timezone.
+
+## 8. Astronomical Calculation Engine
+
+Implement accurate calculations for:
+
+- Sun
+- Moon
+- Mars
+- Mercury
+- Jupiter
+- Venus
+- Saturn
+- Rahu
+- Ketu
+- Uranus
+- Neptune
+- Pluto
+
+Calculate:
+
+- Tropical longitude.
+- Sidereal longitude.
+- Latitude.
+- Planetary speed.
+- Retrograde and direct motion.
+- Stationary planets.
+- Ascendant.
+- Midheaven.
+- House cusps.
+- Sunrise and sunset.
+- Moonrise and moonset where supported.
+- Solar and lunar eclipses where supported.
+- Planetary ingress.
+- Planetary conjunction dates.
+
+Support configurable settings:
+
+- Lahiri Ayanamsa.
+- Raman Ayanamsa.
+- KP Ayanamsa.
+- Other verified Ayanamsa systems.
+- True and mean lunar nodes.
+- Whole-sign houses.
+- Equal houses.
+- Sripati.
+- Placidus where applicable.
+- Other supported house systems.
+
+Document the exact source function, formula, input parameters and output format for every calculation.
+
+## 9. Kundali and Divisional Charts
+
+Implement:
+
+| Chart | Name |
+|---|---|
+| D1 | Rashi |
+| D2 | Hora |
+| D3 | Drekkana |
+| D4 | Chaturthamsha |
+| D7 | Saptamsha |
+| D9 | Navamsha |
+| D10 | Dashamsha |
+| D12 | Dwadashamsha |
+| D16 | Shodashamsha |
+| D20 | Vimshamsha |
+| D24 | Chaturvimshamsha |
+| D27 | Saptavimshamsha |
+| D30 | Trimshamsha |
+| D40 | Khavedamsha |
+| D45 | Akshavedamsha |
+| D60 | Shashtiamsha |
+
+Investigate additional divisional charts and implement only verified methods.
+
+Also support:
+
+- Bhava Chalit.
+- Moon chart.
+- Sun chart.
+- Arudha chart.
+- Karakamsha chart.
+- Transit chart.
+- Sudarshana Chakra.
+
+Support multiple divisional chart calculation traditions where documented.
+
+Warn users when high-order divisional charts are especially sensitive to birth-time uncertainty.
+
+## 10. Nakshatra Engine
+
+Implement:
+
+- 27 Nakshatras.
+- Optional 28 Nakshatra system where appropriate.
+- Four Padas.
+- Nakshatra lords.
+- Nakshatra deities.
+- Nakshatra symbols.
+- Gana.
+- Yoni.
+- Nadi.
+- Tara classifications.
+- Planetary Nakshatra placements.
+- Ascendant Nakshatra.
+
+## 11. Complete Dasha Engine
+
+Research and implement the following Dasha systems using verified existing implementations wherever possible.
+
+### Planetary Dashas
+
+- Vimshottari
+- Ashtottari
+- Yogini
+- Shodashottari
+- Dwadashottari
+- Panchottari
+- Shatabdika
+- Chaturashiti Sama
+- Dwisaptati Sama
+- Shattrimshat Sama
+- Kalachakra
+
+### Sign-Based Dashas
+
+- Chara Dasha
+- Narayana Dasha
+- Sthira Dasha
+- Shoola Dasha
+- Sudasha
+- Mandooka Dasha
+- Other documented Jaimini Dasha systems.
+
+For every Dasha, investigate:
+
+- Eligibility and applicability conditions.
+- Starting planet or zodiac sign.
+- Dasha sequence.
+- Duration rules.
+- Balance at birth.
+- Mahadasha.
+- Antardasha.
+- Pratyantardasha.
+- Sookshma Dasha.
+- Prana Dasha.
+- Start and end dates.
+- Current running Dasha.
+- Historical and future timelines.
+- Calculation variants.
+- Year-length conventions.
+- Differences between astrology traditions.
+
+Do not assume every Dasha system supports every subdivision.
+
+For Chara Dasha specifically, identify and document different calculation traditions rather than treating them as interchangeable.
+
+Provide an expandable interactive Dasha timeline.
+
+## 12. Planetary Strength Engine
+
+Implement verified calculations for:
+
+- Shadbala.
+- Sthana Bala.
+- Dig Bala.
+- Kala Bala.
+- Cheshta Bala.
+- Naisargika Bala.
+- Drik Bala.
+- Bhava Bala.
+- Ishta Phala.
+- Kashta Phala.
+- Vimsopaka Bala.
+- Ashtakavarga.
+- Bhinnashtakavarga.
+- Sarvashtakavarga.
+- Planetary dignity.
+- Exaltation and debilitation.
+- Moolatrikona.
+- Own sign.
+- Natural friendship.
+- Temporary friendship.
+- Combustion.
+- Planetary war.
+- Avasthas.
+
+Display component-level calculations instead of unexplained scores.
+
+## 13. Yoga and Dosha Detection Engine
+
+Create a modular rule-based system for:
+
+- Raja Yogas.
+- Dhana Yogas.
+- Neecha Bhanga Raja Yoga.
+- Gajakesari Yoga.
+- Budhaditya Yoga.
+- Pancha Mahapurusha Yogas.
+- Vipareeta Raja Yoga.
+- Dharma Karmadhipati Yoga.
+- Parivartana Yoga.
+- Chandra Mangala Yoga.
+- Kemadruma Yoga.
+- Manglik Dosha.
+- Kaal Sarp Yoga or Dosha according to documented traditions.
+- Grahan Yoga.
+- Shrapit Yoga.
+- Other documented combinations.
+
+Every rule must include:
+
+- Unique identifier.
+- Name.
+- Traditional source or documented reference.
+- Formation conditions.
+- Cancellation conditions.
+- Strength modifiers.
+- Relevant planets and houses.
+- Supporting combinations.
+- Conflicting combinations.
+- Explanation.
+- Calculation test cases.
+
+Avoid declaring negative outcomes inevitable.
+
+## 14. Jaimini Astrology Engine
+
+Implement:
+
+- Chara Karakas.
+- Atmakaraka.
+- Amatyakaraka.
+- Bhratrikaraka.
+- Matrikaraka.
+- Putrakaraka.
+- Gnatikaraka.
+- Darakaraka.
+- Optional eight-karaka system.
+- Arudha Lagna.
+- Upapada Lagna.
+- Karakamsha.
+- Jaimini Rashi Drishti.
+- Chara Dasha.
+- Narayana Dasha.
+
+Document calculation differences between traditions.
+
+## 15. KP Astrology Engine
+
+Investigate and implement:
+
+- KP Ayanamsa.
+- House cusps.
+- Star lords.
+- Sub lords.
+- Sub-sub lords.
+- House significators.
+- Ruling planets.
+- KP Horary calculations where supported.
+
+Do not mark KP functionality complete until independently verified.
+
+## 16. Panchang and Muhurat Engine
+
+Implement:
+
+- Tithi.
+- Vara.
+- Nakshatra.
+- Yoga.
+- Karana.
+- Paksha.
+- Lunar month.
+- Sunrise.
+- Sunset.
+- Rahu Kaal.
+- Yamaganda.
+- Gulika Kaal.
+- Abhijit Muhurat.
+- Choghadiya.
+- Hora.
+- Amrit Kaal where documented.
+- Festival calculations with regional conventions.
+- Daily, weekly and monthly Panchang.
+
+Ensure Panchang calculations use the selected geographic location.
+
+## 17. Transit and Event Engine
+
+Implement:
+
+- Current planetary positions.
+- Historical planetary positions.
+- Future planetary positions.
+- Planetary ingress.
+- Retrograde periods.
+- Transit over natal planets.
+- Transit over natal houses.
+- Sade Sati.
+- Dhaiya.
+- Jupiter return.
+- Saturn return.
+- Dasha and transit overlays.
+- Annual transit calendar.
+- Search for astronomical and astrological events.
+
+Use calculated astronomical data rather than hardcoded future dates.
+
+## 18. Compatibility Engine
+
+Implement:
+
+- Ashtakoota matching.
+- 36 Guna Milan.
+- Varna.
+- Vashya.
+- Tara.
+- Yoni.
+- Graha Maitri.
+- Gana.
+- Bhakoot.
+- Nadi.
+- Manglik matching.
+- Traditional cancellation conditions.
+- Navamsha comparison.
+- Planetary relationship comparison.
+
+Provide transparent explanations and avoid treating compatibility scores as definitive relationship judgments.
+
+# PHASE 5 — INTERPRETATION AND KNOWLEDGE ENGINE
+
+## 19. Build a Free Rule-Based Prediction System
+
+Do not depend on paid AI APIs for basic interpretations.
+
+Create a structured astrology knowledge base containing independently written interpretations for:
+
+- Planets in houses.
+- Planets in zodiac signs.
+- Planets in Nakshatras.
+- House lords in houses.
+- Planetary conjunctions.
+- Planetary aspects.
+- Yogas.
+- Doshas.
+- Mahadasha and Antardasha combinations.
+- Divisional chart combinations.
+- Planetary strengths.
+- Transit combinations.
+
+Create a rule evaluation engine that combines multiple chart factors instead of generating isolated generic statements.
+
+Cover:
+
+- Personality.
+- Career.
+- Business.
+- Wealth.
+- Education.
+- Relationships.
+- Marriage.
+- Family.
+- Spirituality.
+- Personal development.
+
+Every interpretation should explain:
+
+- Which chart factors triggered it.
+- Which traditional rules were applied.
+- Supporting factors.
+- Contradictory factors.
+- Relevant limitations.
+
+Distinguish traditional interpretation from scientifically established facts.
+
+Do not provide guaranteed financial, medical, relationship or life-event predictions.
+
+Allow optional local AI models or external AI providers in the future without making them mandatory.
+
+# PHASE 6 — API DEVELOPMENT
+
+## 20. Build a Versioned REST API
+
+Create endpoints such as:
+
+```text
+POST /api/v1/birth/normalize
+POST /api/v1/planets
+POST /api/v1/kundali
+POST /api/v1/charts/divisional
+POST /api/v1/dasha/vimshottari
+POST /api/v1/dasha/chara
+POST /api/v1/dasha/yogini
+POST /api/v1/dasha/calculate
+POST /api/v1/strength/shadbala
+POST /api/v1/strength/ashtakavarga
+POST /api/v1/yogas
+POST /api/v1/doshas
+POST /api/v1/jaimini
+POST /api/v1/kp
+POST /api/v1/panchang
+POST /api/v1/transits
+POST /api/v1/matching
+POST /api/v1/interpretations
+POST /api/v1/reports
+GET  /api/v1/health
+GET  /api/v1/engine/version
+GET  /api/v1/engine/capabilities
+```
+
+Implement:
+
+- Input validation.
+- Structured JSON responses.
+- Error handling.
+- Rate limiting.
+- Caching.
+- Authentication where required.
+- API versioning.
+- Automatic Swagger documentation.
+- Request and response examples.
+- Unit and integration tests.
+
+Cache deterministic calculations using normalized birth data, calculation settings and engine version.
+
+Never expose personal birth details through public cache identifiers or logs.
+
+# PHASE 7 — UI/UX DEVELOPMENT
+
+## 21. Build a Premium Astrology Interface
+
+Create a modern, professional and visually sophisticated interface rather than copying existing astrology applications.
+
+Support:
+
+- Light mode.
+- Dark mode.
+- Mobile responsive design.
+- Desktop professional workspace.
+- Hindi.
+- English.
+- Gujarati.
+- Accessible typography.
+- Interactive data visualizations.
+
+### Main Pages
+
+1. Landing page.
+2. Login and registration.
+3. Birth profile creation.
+4. Saved Kundalis.
+5. Astrology dashboard.
+6. Planetary positions.
+7. Divisional charts.
+8. Dasha timeline.
+9. Planetary strengths.
+10. Yoga and Dosha analysis.
+11. Jaimini astrology.
+12. KP astrology.
+13. Panchang calendar.
+14. Transit explorer.
+15. Compatibility analysis.
+16. Astrology reports.
+17. Calculation settings.
+18. Astrology learning center.
+
+## 22. Interactive Chart Renderer
+
+Create reusable SVG chart components for:
+
+- North Indian chart.
+- South Indian chart.
+- East Indian chart.
+- Western circular chart.
+
+Users should be able to:
+
+- Click a planet.
+- Click a house.
+- Inspect exact planetary degrees.
+- View Nakshatra and Pada.
+- Toggle aspects.
+- Switch divisional charts.
+- Compare two charts.
+- Overlay transits.
+- Export charts as SVG or PNG.
+
+Render all charts from structured calculation results.
+
+Never use static chart images as substitutes for real calculated charts.
+
+# PHASE 8 — TESTING AND ACCURACY
+
+## 23. Calculation Verification
+
+Accuracy is more important than the number of features.
+
+Compare results against reliable reference software such as Jagannatha Hora and publicly accessible documented calculation examples.
+
+Use identical settings for:
+
+- Birth date.
+- Birth time.
+- Geographic coordinates.
+- Historical timezone.
+- Ayanamsa.
+- Node type.
+- House system.
+- Dasha calculation method.
+- Year-length convention.
+
+Create at least 100 diverse test birth profiles, including:
+
+- Different countries.
+- Different historical periods.
+- Different timezones.
+- Daylight saving transitions.
+- Midnight births.
+- Leap years.
+- Planetary sign boundaries.
+- Nakshatra boundaries.
+- Divisional chart boundaries.
+- Retrograde planets.
+- High-latitude locations.
+
+Define justified numerical tolerances for each astronomical calculation.
+
+Investigate discrepancies rather than changing expected values simply to make tests pass.
+
+For every feature, maintain a status:
+
+- Not researched.
+- Researched.
+- Implemented.
+- Tested.
+- Reference-verified.
+- Known limitations.
+
+Create automated regression tests so future updates cannot silently break calculations.
+
+Create:
+
+`docs/testing/ACCURACY_REPORT.md`
+
+`docs/testing/REFERENCE_COMPARISON.md`
+
+`docs/testing/KNOWN_LIMITATIONS.md`
+
+# PHASE 9 — DOCUMENTATION
+
+## 24. Mandatory Documentation Structure
+
+Maintain the following documentation throughout development:
+
+```text
+README.md
+CHANGELOG.md
+LICENSE
+THIRD_PARTY_NOTICES.md
+
+docs/
+  PROJECT_OVERVIEW.md
+  PRODUCT_REQUIREMENTS.md
+  ARCHITECTURE.md
+  TECHNOLOGY_STACK.md
+  LICENSING.md
+  DEPENDENCY_INVENTORY.md
+  FEATURE_REGISTRY.md
+  DEVELOPMENT_ROADMAP.md
+  BUILD_LOG.md
+  DECISION_LOG.md
+
+  research/
+    OPEN_SOURCE_RESEARCH.md
+    COMPETITOR_RESEARCH.md
+    FEATURE_COMPARISON.md
+    SOURCE_REGISTRY.md
+
+  calculations/
+    ASTRONOMICAL_ENGINE.md
+    BIRTH_DATA_AND_TIMEZONE.md
+    AYANAMSA.md
+    PLANETARY_POSITIONS.md
+    HOUSE_CALCULATIONS.md
+    DIVISIONAL_CHARTS.md
+    NAKSHATRA.md
+    DASHA_SYSTEMS.md
+    PLANETARY_STRENGTH.md
+    YOGAS_AND_DOSHAS.md
+    JAIMINI_ASTROLOGY.md
+    KP_ASTROLOGY.md
+    PANCHANG.md
+    TRANSITS.md
+    COMPATIBILITY.md
+    INTERPRETATION_ENGINE.md
+
+  api/
+    API_REFERENCE.md
+    REQUEST_RESPONSE_EXAMPLES.md
+    ERROR_CODES.md
+
+  testing/
+    TESTING_STRATEGY.md
+    ACCURACY_REPORT.md
+    REFERENCE_COMPARISON.md
+    KNOWN_LIMITATIONS.md
+
+  deployment/
+    LOCAL_SETUP.md
+    FIREBASE_SETUP.md
+    CLOUDFLARE_SETUP.md
+    BACKEND_DEPLOYMENT.md
+    FREE_TIER_LIMITS.md
+    COST_BREAKDOWN.md
+
+  security/
+    DATA_PRIVACY.md
+    SECURITY_ARCHITECTURE.md
+```
+
+## 25. Documentation for Every Individual Feature
+
+For every feature, document:
+
+1. What has been built.
+2. Why it was built.
+3. What the feature is used for.
+4. Which open-source project was used.
+5. Exact repository and source file.
+6. Source function or calculation method.
+7. License obligations.
+8. How the original implementation works.
+9. How it was integrated into our application.
+10. Any modifications made.
+11. Mathematical or traditional calculation rules.
+12. Input requirements.
+13. Output structure.
+14. API endpoint.
+15. Frontend component.
+16. Dependencies.
+17. Testing methodology.
+18. Reference software comparison.
+19. Known limitations.
+20. Future improvements.
+21. Famous applications using the same technology, only if verified.
+
+Every important technical decision must be traceable.
+
+Record repository commit hashes or dependency versions to ensure reproducibility.
+
+# PHASE 10 — PROJECT FOLDER STRUCTURE
+
+## 26. Organize the Codebase
+
+```text
+astrology-platform/
+  frontend/
+    src/
+      components/
+      pages/
+      features/
+      charts/
+      services/
+      hooks/
+      types/
+      i18n/
+
+  backend/
+    app/
+      api/
+      core/
+      adapters/
+      engines/
+        astronomy/
+        kundali/
+        divisional/
+        dasha/
+        nakshatra/
+        strengths/
+        yoga/
+        jaimini/
+        kp/
+        panchang/
+        transit/
+        compatibility/
+        interpretation/
+      schemas/
+      services/
+      cache/
+      security/
+
+  knowledge-base/
+    rules/
+    interpretations/
+    references/
+
+  datasets/
+    manifests/
+
+  tests/
+    unit/
+    integration/
+    reference/
+    regression/
+
+  docs/
+  scripts/
+  deployment/
+  docker-compose.yml
+  .env.example
+  README.md
+```
+
+Do not commit credentials, private birth profiles or unnecessary large datasets.
+
+# PHASE 11 — DEVELOPMENT ROADMAP
+
+## 27. Follow This Implementation Sequence
+
+### Stage 1 — Research and Foundation
+
+- Repository investigation.
+- Competitor research.
+- License audit.
+- Technology selection.
+- Architecture.
+- Project initialization.
+- Development environment.
+
+### Stage 2 — Calculation MVP
+
+- Birth data normalization.
+- Timezone conversion.
+- Julian Day.
+- Planetary positions.
+- Ascendant.
+- D1.
+- D9.
+- D10.
+- Vimshottari Dasha.
+- Chara Dasha.
+- Accuracy verification.
+
+### Stage 3 — Backend Expansion
+
+- REST API.
+- Remaining divisional charts.
+- Additional Dashas.
+- Nakshatras.
+- Planetary strengths.
+- Yogas and Doshas.
+- Panchang.
+- Transits.
+
+### Stage 4 — Frontend MVP
+
+- Birth profile form.
+- Dashboard.
+- Interactive Kundali.
+- Planetary table.
+- Dasha timeline.
+- Chart switching.
+- Calculation settings.
+
+### Stage 5 — Advanced Astrology
+
+- Jaimini.
+- KP astrology.
+- Compatibility.
+- Advanced strengths.
+- Advanced Dashas.
+- Interpretation engine.
+- Reports.
+
+### Stage 6 — Production Preparation
+
+- Firebase authentication.
+- Saved profiles.
+- Caching.
+- Privacy controls.
+- Performance optimization.
+- Security testing.
+- Deployment.
+- Complete documentation.
+
+Treat the first 30 days as an ambitious MVP target, not a guarantee that all advanced modules will be production-ready.
+
+# PHASE 12 — DEVELOPMENT WORKFLOW
+
+## 28. Mandatory Working Process
+
+For each module:
+
+1. Research existing implementations.
+2. Verify licensing.
+3. Identify the relevant source code.
+4. Understand the calculation.
+5. Design the integration.
+6. Implement the module.
+7. Write tests.
+8. Run tests.
+9. Compare against reference software.
+10. Fix discrepancies.
+11. Update documentation.
+12. Update the feature registry.
+13. Record remaining limitations.
+14. Commit the completed work.
+
+Do not move to another module merely because the current module appears visually complete.
+
+Do not overwrite working code without justification.
+
+Do not delete existing files unnecessarily.
+
+Do not report tests as passed unless they were actually executed successfully.
+
+# PHASE 13 — PROGRESS TRACKING
+
+## 29. Maintain a Live Feature Registry
+
+Track every feature using:
+
+| Field | Description |
+|---|---|
+| Feature ID | Unique identifier |
+| Module | Calculation or application module |
+| Feature | Functionality name |
+| Priority | MVP or advanced |
+| Source | Repository or documented reference |
+| License | Applicable license |
+| Implementation | Source file location |
+| Status | Current development status |
+| Tests | Test results |
+| Accuracy | Reference comparison results |
+| Documentation | Documentation location |
+| Blockers | Unresolved problems |
+
+At the end of every development session, report:
+
+- What was researched.
+- What was built.
+- What was reused.
+- What files were created or modified.
+- What tests were executed.
+- What passed or failed.
+- What remains incomplete.
+- What decisions require approval.
+- What should be developed next.
+
+# PHASE 14 — COST CONTROL
+
+## 30. Zero-Cost Development Strategy
+
+Prioritize:
+
+- Local astronomical calculations.
+- Local Vedic astrology calculations.
+- Open-source libraries.
+- Offline geographical datasets.
+- Free authentication tiers.
+- Free hosting tiers.
+- Deterministic result caching.
+- Rule-based interpretations.
+- Client-side chart rendering.
+- Efficient database usage.
+
+Prepare cost estimates for:
+
+- Local development.
+- 100 monthly active users.
+- 1,000 monthly active users.
+- 10,000 monthly active users.
+- 100,000 monthly active users.
+
+Separate licensing, hosting, storage, bandwidth, database and optional AI expenses.
+
+Do not promise unlimited free infrastructure.
+
+# INITIAL EXECUTION INSTRUCTIONS
+
+Begin by inspecting the existing project directory, if any.
+
+Then:
+
+1. Research the listed open-source repositories.
+2. Inspect their actual source code and documentation.
+3. Create the open-source research report.
+4. Create the competitor research report.
+5. Create the licensing comparison.
+6. Identify the most reliable calculation engine.
+7. Prepare the complete feature-to-source mapping.
+8. Design the system architecture.
+9. Create the documentation structure.
+10. Prepare the development roadmap.
+11. Identify any licensing or technical blockers requiring approval.
+12. Once resolved, initialize the project and implement the calculation MVP.
+
+Do not start with cosmetic UI development.
+
+The first functional milestone must accept real birth details and return accurate, independently verified planetary positions, D1, D9, D10, Vimshottari Dasha and Chara Dasha.
+
+After achieving that milestone, progressively build the complete application according to the roadmap.
+
+The final objective is not merely a beautiful astrology website. It is a reliable, documented, extensible astrology calculation platform that can power multiple future products.
