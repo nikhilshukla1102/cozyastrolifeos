@@ -49,9 +49,13 @@ export type DivisionalCode =
   | 'D45'
   | 'D60';
 
+export type ProfileGender = 'female' | 'male' | 'non_binary' | 'prefer_not_to_say';
+
 export interface BirthProfile {
   id: string;
   name: string;
+  /** Optional gender specification */
+  gender?: ProfileGender;
   /** YYYY-MM-DD */
   date: string;
   /** HH:MM or HH:MM:SS (24-hour local civil time at birthplace) */

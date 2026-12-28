@@ -1,17 +1,36 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { DEFAULT_CITIES } from '../astro/constants';
-import type { BirthProfile } from '../astro/types';
+import type { BirthProfile, ProfileGender } from '../astro/types';
 import { BirthplaceMapPicker, type SelectedBirthplace } from './BirthplaceMapPicker';
+
+export const GENDER_OPTIONS: Array<{ value: ProfileGender; label: string }> = [
+  { value: 'female', label: 'Female' },
+  { value: 'male', label: 'Male' },
+  { value: 'non_binary', label: 'Non-binary' },
+  { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+];
+
+export function formatGenderLabel(gender?: ProfileGender): string | null {
+  if (!gender || gender === 'prefer_not_to_say') return null;
+  return GENDER_OPTIONS.find((g) => g.value === gender)?.label ?? null;
+}
 
 interface BirthProfileModalProps {
   open: boolean;
   onClose: () => void;
   onSave: (profile: BirthProfile) => void;
+  isFirstProfile?: boolean;
 }
 
-export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({ open, onClose, onSave }) => {
+export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
+  open,
+  onClose,
+  onSave,
+  isFirstProfile = false,
+}) => {
   const [name, setName] = useState('');
+  const [gender, setGender] = useState<ProfileGender | undefined>(undefined);
   const [date, setDate] = useState('1995-08-18');
   const [time, setTime] = useState('09:30');
   const [unknownTime, setUnknownTime] = useState(false);
@@ -40,7 +59,11 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({ open, onCl
     e.preventDefault();
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError('Please enter a profile name.');
+      setError('Please enter your name or a profile nickname.');
+      return;
+    }
+    if (!gender) {
+      setError('Please select a gender option (or choose Prefer not to say).');
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -62,6 +85,7 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({ open, onCl
     onSave({
       id: `profile-${Date.now()}`,
       name: trimmedName,
+      gender,
       date,
       time: unknownTime ? '12:00' : time || '12:00',
       placeName: place.placeName,
@@ -74,6 +98,7 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({ open, onCl
       createdAt: new Date().toISOString(),
     });
     setName('');
+    setGender(undefined);
     onClose();
   };
 
@@ -85,13 +110,16 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({ open, onCl
       aria-labelledby="new-chart-title"
     >
       <div className="w-full max-w-2xl rounded-[28px] cozy-card shadow-2xl my-auto overflow-hidden">
-        <div className="flex items-center justify-between px-7 py-5 border-b border-[var(--border-hairline)] bg-[#F6EDE0]/60 dark:bg-[#272038]/60">
+        <div className="flex items-center justify-between px-6 sm:px-7 py-5 border-b border-[var(--border-hairline)] bg-[#F6EDE0]/60 dark:bg-[#272038]/60">
           <div>
-            <h2 id="new-chart-title" className="text-2xl font-display font-semibold text-[#26211D] dark:text-[#F3EEE7]">
-              Add someone’s birth sky
+            <h2
+              id="new-chart-title"
+              className="text-2xl font-display font-semibold text-[#26211D] dark:text-[#F3EEE7]"
+            >
+              {isFirstProfile ? 'Create your profile' : 'Create a new profile'}
             </h2>
             <p className="text-xs text-[#584E45] dark:text-[#CEC5BB] mt-0.5">
-              Saved privately in your browser and calculated from real astronomical positions.
+              Saved privately on this device and calculated from real astronomical positions.
             </p>
           </div>
           <button
@@ -104,7 +132,7 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({ open, onCl
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-7 space-y-5">
+        <form onSubmit={handleSubmit} className="p-6 sm:p-7 space-y-5">
           {error && (
             <div
               role="alert"
@@ -127,6 +155,34 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({ open, onCl
                 className="w-full px-4 py-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[#F7F4EE]/70 dark:bg-[#16131D] text-sm text-[#26211D] dark:text-[#F3EEE7] placeholder:text-[#7C7166] focus:outline-none focus:border-[#A87332] dark:focus:border-[#E0B46E]"
               />
             </label>
+
+            {/* Gender Specification */}
+            <div className="sm:col-span-2">
+              <span className="block text-xs font-semibold text-[#584E45] dark:text-[#CEC5BB] mb-1.5">
+                Gender
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Gender">
+                {GENDER_OPTIONS.map((opt) => {
+                  const selected = gender === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setGender(opt.value)}
+                      className={`min-h-[42px] px-3 rounded-2xl text-xs font-medium transition-all cursor-pointer border ${
+                        selected
+                          ? 'bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] border-transparent font-semibold shadow-sm'
+                          : 'border-[var(--border-hairline)] bg-[#F7F4EE]/60 dark:bg-[#16131D]/70 text-[#534941] dark:text-[#CFC6BC] hover:border-[#A87332]/50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             <label className="block">
               <span className="block text-xs font-semibold text-[#584E45] dark:text-[#CEC5BB] mb-1.5">
@@ -194,7 +250,7 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({ open, onCl
               type="submit"
               className="px-6 py-2.5 rounded-full bg-[#3D325A] dark:bg-[#E0B46E] text-[#FFFDF9] dark:text-[#16131D] text-sm font-semibold hover:opacity-92 transition-opacity cursor-pointer"
             >
-              Create My Chart
+              {isFirstProfile ? 'Create & Enter' : 'Create My Profile'}
             </button>
           </div>
         </form>

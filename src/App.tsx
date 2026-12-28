@@ -18,7 +18,6 @@ import {
   computeFullChart,
   computeTransits,
   DEFAULT_SETTINGS,
-  SAMPLE_PROFILES,
 } from './astro/engine';
 import {
   computeDayCosmicSchedule,
@@ -58,7 +57,7 @@ import { SpotlightCard } from './components/SpotlightCard';
 import { PlanetEmblem } from './components/PlanetEmblem';
 import { NavagrahaOrrery3D } from './components/NavagrahaOrrery3D';
 import { InteractiveChartSvg } from './components/InteractiveChartSvg';
-import { BirthProfileModal } from './components/BirthProfileModal';
+import { BirthProfileModal, formatGenderLabel } from './components/BirthProfileModal';
 import { DashaView } from './components/DashaView';
 import { StrengthsYogasView } from './components/StrengthsYogasView';
 import { PanchangView } from './components/PanchangView';
@@ -68,7 +67,8 @@ import { TodaySanctuaryView } from './components/TodaySanctuaryView';
 import { CosmicScheduleView } from './components/CosmicScheduleView';
 import { PlannerHubView } from './components/PlannerHubView';
 import { WealthDirectionView } from './components/WealthDirectionView';
-import { CozyAstroOrbitLogo } from './components/CozyAstroOrbitLogo';
+import { CozyAstroWordmark } from './components/CozyAstroOrbitLogo';
+import { WelcomeProfileGate } from './components/WelcomeProfileGate';
 
 type PrimaryTab = 'today' | 'planner' | 'timing' | 'wealth' | 'universe';
 type UniverseSubTab =
@@ -96,14 +96,17 @@ const AVATAR_TONES = [
   'bg-[#EBD5D2] text-[#5B2E29] dark:bg-[#492C2B] dark:text-[#F4D8D5]',
 ];
 
+const LEGACY_SAMPLE_IDS = new Set(['profile-varanasi-1990', 'profile-mumbai-1993']);
+
 function loadProfiles(): BirthProfile[] {
   try {
     const raw = localStorage.getItem(STORAGE_PROFILES_KEY);
-    if (!raw) return SAMPLE_PROFILES;
+    if (!raw) return [];
     const parsed = JSON.parse(raw) as BirthProfile[];
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : SAMPLE_PROFILES;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((p) => p && !LEGACY_SAMPLE_IDS.has(p.id));
   } catch {
-    return SAMPLE_PROFILES;
+    return [];
   }
 }
 
@@ -235,11 +238,13 @@ export default function App() {
   const [profiles, setProfiles] = useState<BirthProfile[]>(loadProfiles);
   const [activeProfileId, setActiveProfileId] = useState<string>(() => {
     try {
-      return localStorage.getItem(STORAGE_ACTIVE_KEY) || SAMPLE_PROFILES[0].id;
+      const saved = localStorage.getItem(STORAGE_ACTIVE_KEY) || '';
+      return LEGACY_SAMPLE_IDS.has(saved) ? '' : saved;
     } catch {
-      return SAMPLE_PROFILES[0].id;
+      return '';
     }
   });
+  const [hasEnteredWorkspace, setHasEnteredWorkspace] = useState<boolean>(false);
   const [settings, setSettings] = useState<CalculationSettings>(loadSettings);
   const [primaryTab, setPrimaryTab] = useState<PrimaryTab>('today');
   const [universeTab, setUniverseTab] = useState<UniverseSubTab>('sky');
@@ -313,36 +318,36 @@ export default function App() {
   }, [profiles, activeProfileId, settings, tasks, wellnessMap, customHabits, executionGoals]);
 
   const activeProfile = useMemo(
-    () => profiles.find((p) => p.id === activeProfileId) || profiles[0],
+    () => profiles.find((p) => p.id === activeProfileId) || profiles[0] || null,
     [profiles, activeProfileId]
   );
 
   const chart = useMemo(
-    () => computeFullChart(activeProfile, settings),
+    () => (activeProfile ? computeFullChart(activeProfile, settings) : null),
     [activeProfile, settings]
   );
 
   const liveTransits = useMemo(
-    () => computeTransits(new Date(), settings, chart.ascendantSignIndex),
-    [settings, chart.ascendantSignIndex]
+    () => (chart ? computeTransits(new Date(), settings, chart.ascendantSignIndex) : null),
+    [settings, chart]
   );
 
   const todaySchedule = useMemo(
-    () => computeDayCosmicSchedule(todayYmd, chart, settings, scheduleGoal),
+    () => (chart ? computeDayCosmicSchedule(todayYmd, chart, settings, scheduleGoal) : null),
     [todayYmd, chart, settings, scheduleGoal]
   );
 
   const yearPlan = useMemo(
-    () => computeYearAutoPlan(plannerYear, chart, settings),
+    () => (chart ? computeYearAutoPlan(plannerYear, chart, settings) : null),
     [plannerYear, chart, settings]
   );
 
   const wealthReport = useMemo(
-    () => computeWealthDirection(chart, yearPlan),
+    () => (chart && yearPlan ? computeWealthDirection(chart, yearPlan) : null),
     [chart, yearPlan]
   );
 
-  const baseRemedyHabits = useMemo(() => computeRemedyHabits(chart), [chart]);
+  const baseRemedyHabits = useMemo(() => (chart ? computeRemedyHabits(chart) : []), [chart]);
   const allHabits = useMemo(
     () => [...baseRemedyHabits, ...customHabits],
     [baseRemedyHabits, customHabits]
@@ -350,30 +355,46 @@ export default function App() {
 
   const todayWellness = wellnessMap[todayYmd] || createEmptyWellness(todayYmd);
 
-  const activeDivChart = chart.divisionalCharts[divisionalCode];
+  const activeDivChart = chart ? chart.divisionalCharts[divisionalCode] : null;
   const activeDivMeta = DIVISIONAL_METADATA.find((d) => d.code === divisionalCode)!;
-  const selectedPlanet =
-    chart.planets.find((p) => p.id === selectedPlanetId) || chart.planets[0];
+  const selectedPlanet = chart
+    ? chart.planets.find((p) => p.id === selectedPlanetId) || chart.planets[0]
+    : null;
 
-  const sun = chart.planets.find((p) => p.id === 'Sun')!;
-  const moon = chart.planets.find((p) => p.id === 'Moon')!;
-  const ascSign = RASHIS[chart.ascendantSignIndex];
-  const firstName = activeProfile.name.replace(/\(.*?\)/g, '').trim().split(/\s+/)[0] || 'Friend';
+  const sun = chart ? chart.planets.find((p) => p.id === 'Sun')! : null;
+  const moon = chart ? chart.planets.find((p) => p.id === 'Moon')! : null;
+  const ascSign = chart ? RASHIS[chart.ascendantSignIndex] : null;
+  const firstName = activeProfile
+    ? activeProfile.name.replace(/\(.*?\)/g, '').trim().split(/\s+/)[0] || 'Friend'
+    : 'Friend';
   const greeting = getTimeGreeting();
 
   // Handlers
+  const handleSelectProfileAndEnter = (profileId: string) => {
+    setActiveProfileId(profileId);
+    setHasEnteredWorkspace(true);
+    setPrimaryTab('today');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleSaveProfile = (profile: BirthProfile) => {
     setProfiles((prev) => [profile, ...prev]);
     setActiveProfileId(profile.id);
+    setHasEnteredWorkspace(true);
     setPrimaryTab('today');
-    pushToast(`Switched sanctuary to ${profile.name}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    pushToast(`Welcome, ${profile.name}`);
   };
 
   const handleDeleteProfile = (id: string) => {
-    if (profiles.length <= 1) return;
     const next = profiles.filter((p) => p.id !== id);
     setProfiles(next);
-    if (activeProfileId === id) setActiveProfileId(next[0].id);
+    if (next.length === 0) {
+      setActiveProfileId('');
+      setHasEnteredWorkspace(false);
+    } else if (activeProfileId === id) {
+      setActiveProfileId(next[0].id);
+    }
   };
 
   const handleUpdateSettings = (patch: Partial<CalculationSettings>) => {
@@ -551,6 +572,41 @@ export default function App() {
     { id: 'settings', label: 'Preferences' },
   ];
 
+  // First Page: Calm Profile Picker / Creator (no confusing reference profiles)
+  if (
+    !hasEnteredWorkspace ||
+    !activeProfile ||
+    !chart ||
+    !liveTransits ||
+    !todaySchedule ||
+    !yearPlan ||
+    !wealthReport ||
+    !activeDivChart ||
+    !selectedPlanet ||
+    !sun ||
+    !moon ||
+    !ascSign
+  ) {
+    return (
+      <>
+        <WelcomeProfileGate
+          profiles={profiles}
+          isDark={isDark}
+          onToggleTheme={() => setIsDark((d) => !d)}
+          onSelectProfile={handleSelectProfileAndEnter}
+          onCreateNew={() => setModalOpen(true)}
+          onDeleteProfile={handleDeleteProfile}
+        />
+        <BirthProfileModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          onSave={handleSaveProfile}
+          isFirstProfile={profiles.length === 0}
+        />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F0E9] dark:bg-[#0F0D18] cozy-paper-bg text-[#241F1C] dark:text-[#F5F0EA] transition-colors duration-300">
       {/* Subtle Google Maps Quota Banner if ever triggered */}
@@ -582,17 +638,14 @@ export default function App() {
       {/* Strict 3-Zone Frosted Glass Top Bar Contract */}
       <header className="sticky top-0 z-40 glass-strong border-b border-[var(--glass-border)]">
         <div className="max-w-[1220px] mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4 sm:gap-8">
-          {/* Zone 1: Single-line Brand Wordmark + Orbital Logo Mark */}
+          {/* Zone 1: Single-line Orbiting Brand Wordmark with softer OS */}
           <button
             type="button"
-            onClick={() => setPrimaryTab('today')}
-            className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus:outline-none"
+            onClick={() => setHasEnteredWorkspace(false)}
+            aria-label="CozyAstro LifeOS — switch profile"
+            className="inline-flex items-center whitespace-nowrap shrink-0 cursor-pointer focus:outline-none"
           >
-            <CozyAstroOrbitLogo size={28} className="text-[#3D3160] dark:text-[#C8B8F2]" />
-            <span className="font-display text-lg sm:text-xl tracking-tight text-[#241F1C] dark:text-[#F5F0EA]">
-              <strong className="font-bold">CozyAstro</strong>{' '}
-              <span className="font-normal text-[#A66C27] dark:text-[#E4B872]">LifeOS</span>
-            </span>
+            <CozyAstroWordmark variant="sm" />
           </button>
 
           {/* Zone 2: 5 Single-line Nav Links */}
@@ -703,7 +756,15 @@ export default function App() {
             </select>
             <span className="text-[#786D63] dark:text-[#9E938A] hidden md:inline font-mono">
               · {activeProfile.date} · {activeProfile.placeName.split(',')[0]}
+              {formatGenderLabel(activeProfile.gender) ? ` · ${formatGenderLabel(activeProfile.gender)}` : ''}
             </span>
+            <button
+              type="button"
+              onClick={() => setHasEnteredWorkspace(false)}
+              className="hidden sm:inline-flex text-[11px] font-medium text-[#3D3160] dark:text-[#C8B8F2] hover:underline cursor-pointer whitespace-nowrap"
+            >
+              Switch
+            </button>
           </div>
 
           <div className="flex items-center gap-2">
@@ -1026,19 +1087,18 @@ export default function App() {
                               </span>
                               <span className="block text-[11px] font-mono text-[#786D63] dark:text-[#B9AFA6] truncate">
                                 {p.date} · {p.placeName.split(',')[0]}
+                                {formatGenderLabel(p.gender) ? ` · ${formatGenderLabel(p.gender)}` : ''}
                               </span>
                             </span>
                           </button>
-                          {profiles.length > 1 && (
-                            <button
-                              type="button"
-                              aria-label={`Delete ${p.name}`}
-                              onClick={() => handleDeleteProfile(p.id)}
-                              className="p-1.5 text-[#786D63] hover:text-[#944644] cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            aria-label={`Delete ${p.name}`}
+                            onClick={() => handleDeleteProfile(p.id)}
+                            className="p-1.5 text-[#786D63] hover:text-[#944644] cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
                       );
                     })}
@@ -1341,6 +1401,7 @@ export default function App() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         onSave={handleSaveProfile}
+        isFirstProfile={profiles.length === 0}
       />
     </div>
   );
