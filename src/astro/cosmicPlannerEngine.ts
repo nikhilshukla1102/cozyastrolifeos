@@ -1,7 +1,8 @@
+import { chartReading, houses, planningClock, talent, type ChartReading } from './chartGuidance';
 import * as Astronomy from 'astronomy-engine';
 import { RASHIS } from './constants';
 import { computeTransits } from './engine';
-import { computePanchang } from './panchang';
+import { computePanchang, overlapsCaution } from './panchang';
 import type {
   CalculationSettings,
   ClassicalPlanetId,
@@ -220,7 +221,7 @@ export function computePlanetaryHoras(
   const fallbackSs = Date.UTC(y, m - 1, d, 18, 0, 0) - utcOffsetMinutes * 60_000;
   const srMs = sunriseIso ? new Date(sunriseIso).getTime() : fallbackSr;
   const ssMs = sunsetIso ? new Date(sunsetIso).getTime() : fallbackSs;
-  const hourMs = Math.max(30 * 60_000, (ssMs - srMs) / 12);
+  const hourMs = (ssMs - srMs) / 12;
 
   const startIdx = Math.max(0, CHALDEAN_ORDER.indexOf(varaLord));
   const preferred = GOAL_BENEFIC_PLANETS[goal];
@@ -231,15 +232,11 @@ export function computePlanetaryHoras(
     const eMs = srMs + (i + 1) * hourMs;
     const startLocal = formatLocalClock(sMs, utcOffsetMinutes);
     const endLocal = formatLocalClock(eMs, utcOffsetMinutes);
-    const isGoldenForGoal = preferred[0] === planet || preferred[1] === planet;
-    const isCaution = planet === 'Saturn' && goal === 'relationships';
-    const qualityLabel: HoraWindow['qualityLabel'] = isGoldenForGoal
-      ? 'Golden'
-      : preferred.includes(planet)
-        ? 'Supportive'
-        : isCaution
-          ? 'Rest'
-          : 'Gentle';
+    const isCaution = overlapsCaution(new Date(Date.UTC(y,m-1,d)).getUTCDay(), i, 12) ||
+      (planet === 'Saturn' && goal === 'relationships');
+    const isGoldenForGoal = !isCaution && (preferred[0] === planet || preferred[1] === planet);
+    const qualityLabel: HoraWindow['qualityLabel'] = isCaution ? 'Rest' :
+      isGoldenForGoal ? 'Golden' : preferred.includes(planet) ? 'Supportive' : 'Gentle';
 
     return {
       index: i + 1,
@@ -264,20 +261,20 @@ export function computeDayCosmicSchedule(
   settings: CalculationSettings,
   goal: CosmicGoal = 'money'
 ): DayCosmicSchedule {
-  const { latitude, longitude, utcOffsetMinutes, placeName } = chart.profile;
+  const { latitude, longitude, placeName } = chart.profile;
+  const clock = planningClock(chart.profile);
+  const noonUtc = clock.noon(dateYmd);
+  const utcOffsetMinutes = clock.offsetAt(noonUtc);
   const panchang = computePanchang(dateYmd, latitude, longitude, utcOffsetMinutes, placeName, settings.ayanamsa);
-
-  const [y, m, d] = dateYmd.split('-').map(Number);
-  const noonUtc = new Date(Date.UTC(y, m - 1, d, 12, 0, 0) - utcOffsetMinutes * 60_000);
   const transits = computeTransits(noonUtc, settings, chart.ascendantSignIndex);
 
   const moonT = transits.planets.find((p) => p.id === 'Moon')!;
-  const elongation = ((moonT.siderealLongitude - panchang.sunSidereal) + 360) % 360;
+  const elongation = ((moonT.siderealLongitude - transits.planets.find(p => p.id === 'Sun')!.siderealLongitude) + 360) % 360;
   const phase = getMoonPhaseLabel(elongation);
   const isMoonSandhi = moonT.degreeInSign >= 27.5;
 
   const moonHouseFromLagna = ((moonT.signIndex - chart.ascendantSignIndex + 12) % 12) + 1;
-  const bindus = chart.ashtakavarga.sarva[moonT.signIndex] ?? 28;
+  const reading = chartReading(chart, transits.planets, noonUtc);
   const retrogradePlanets = transits.planets
     .filter((p) => p.isRetrograde && p.id !== 'Rahu' && p.id !== 'Ketu' && p.id !== 'Uranus' && p.id !== 'Neptune' && p.id !== 'Pluto')
     .map((p) => p.name);
@@ -291,30 +288,39 @@ export function computeDayCosmicSchedule(
     goal
   );
 
-  // Build ranked Golden Windows (Abhijit + Auspicious Choghadiya + Top Goal Hora)
-  const goldenWindows: DayCosmicSchedule['goldenWindows'] = [
-    {
-      label: 'Abhijit Victory Window',
-      timeRange: panchang.abhijitMuhurat,
-      reason: 'Midday solar peak — ideal for high-stakes moves, launches, and key decisions.',
+  const abhijit = {
+    timeRange: panchang.abhijitMuhurat,
+    caution: overlapsCaution(panchang.vara.index, 7, 15),
+  };
+  const goldenWindows: DayCosmicSchedule['goldenWindows'] = [];
+  if (!abhijit.caution) {
+    goldenWindows.push({
+      label: 'Abhijit',
+      timeRange: abhijit.timeRange,
+      reason: 'A traditional midday interval for one short task.',
       planet: 'Sun',
-    },
-  ];
-  const topChog = panchang.choghadiyaDay.filter((c) => c.quality === 'Auspicious');
+    });
+  }
+  const topChog = panchang.choghadiyaDay.filter((c,i) => c.quality === 'Auspicious' && !overlapsCaution(panchang.vara.index,i,8));
   if (topChog[0]) {
     goldenWindows.push({
       label: `${topChog[0].name} Flow Window`,
       timeRange: topChog[0].timeRange,
-      reason: 'Auspicious daytime slot suited for steady execution and productive momentum.',
+      reason: 'Use this daytime slot to finish a task already in progress.',
       planet: panchang.vara.lord,
     });
   }
-  const topHora = horas.find((h) => h.isGoldenForGoal);
+  const horaFit = (h: HoraWindow) => {
+    const strength = chart.shadbala.find(s => s.planet === h.planet)?.strengthRatio || 0;
+    return strength + Number(h.planet === reading.ruler) + 0.6 * Number(reading.period.lords.includes(h.planet));
+  };
+  const topHora = horas.filter(h => !h.isCaution)
+    .sort((a,b) => Number(b.isGoldenForGoal) - Number(a.isGoldenForGoal) || horaFit(b) - horaFit(a))[0];
   if (topHora) {
-    goldenWindows.push({
+    goldenWindows.unshift({
       label: `${topHora.planet} Power Hora (${goal})`,
       timeRange: topHora.timeRange,
-      reason: topHora.bestFor,
+      reason: `${topHora.bestFor}. Natal ${topHora.planet} is in H${chart.planets.find(p => p.id === topHora.planet)!.houseNumber}.`,
       planet: topHora.planet,
     });
   }
@@ -328,9 +334,15 @@ export function computeDayCosmicSchedule(
     {
       label: 'Yamaganda',
       timeRange: panchang.yamaganda,
-      reason: 'Pause risky financial commitments; focus on wrapping up existing tasks.',
+      reason: 'Wrap up existing tasks and leave time to review decisions.',
     },
   ];
+  if (abhijit.caution) {
+    cautionWindows.push({
+      label: 'Abhijit', timeRange: abhijit.timeRange,
+      reason: 'Overlaps a caution period today. Use the suggested hora for focused work.',
+    });
+  }
   if (isMoonSandhi) {
     cautionWindows.unshift({
       label: 'Moon Sign Transition (Sandhi)',
@@ -339,37 +351,15 @@ export function computeDayCosmicSchedule(
     });
   }
 
-  const focusRating = Math.max(
-    2,
-    Math.min(5, Math.round(3 + (bindus >= 30 ? 1 : bindus < 24 ? -1 : 0) + (isMoonSandhi ? -1 : 0) + (panchang.tithi.paksha === 'Shukla Paksha' ? 0.5 : 0)))
-  );
-  const wealthRating = Math.max(
-    2,
-    Math.min(5, Math.round(3 + ([2, 9, 10, 11].includes(moonHouseFromLagna) ? 1 : 0) + (bindus >= 29 ? 1 : 0) + (retrogradePlanets.includes('Mercury') ? -0.5 : 0) + (isMoonSandhi ? -1 : 0)))
-  );
-
-  const dayTone = isMoonSandhi
-    ? 'Gentle Transition Day'
-    : wealthRating >= 5
-      ? 'Golden Money & Action Day'
-      : phase.isWaxing
-        ? 'Growth & Momentum Day'
-        : 'Refine, Review & Restore Day';
-
-  const daySummary = `Moon moves through ${moonT.signName} (your House ${moonHouseFromLagna}) during ${panchang.tithi.name} · ${panchang.nakshatra.name}. ${
-    phase.isWaxing
-      ? 'Waxing light supports starting, pitching, and building new momentum.'
-      : 'Waning light favors finishing, auditing money, releasing clutter, and deep rest.'
-  }`;
-
-  const journalPrompt = [
-    `Where in House ${moonHouseFromLagna} (${RASHIS[moonT.signIndex].name} Moon) do you feel ready for more calm and clarity today?`,
-    `What one small money or career step during Abhijit (${panchang.abhijitMuhurat}) would make future-you proud?`,
-    `Which habit or distraction is quietly draining your energy this ${panchang.vara.name}?`,
-  ][panchang.vara.index % 3];
+  const focusRating = Math.round(reading.focus);
+  const wealthRating = Math.round(reading.scores.money);
+  const dayTone = reading.topic;
+  const daySummary = `${reading.interpretation} ${reading.reason}. ${reading.action}.`;
+  const journalPrompt = `What changed when you made time for ${reading.topic.toLowerCase()} today? Where did you notice ${reading.caution.toLowerCase()}?`;
 
   return {
     dateYmd,
+    reading,
     moonSignName: moonT.signName,
     moonSignIndex: moonT.signIndex,
     moonHouseFromLagna,
@@ -382,6 +372,8 @@ export function computeDayCosmicSchedule(
     daySummary,
     focusRating,
     wealthRating,
+    abhijit,
+    preferredWindow: goldenWindows[0]?.timeRange ?? 'Flexible',
     goldenWindows,
     cautionWindows,
     horas,
@@ -399,267 +391,137 @@ export function computeDayCosmicSchedule(
   };
 }
 
-function getDashaAtDate(chart: FullChartResult, targetDate: Date): { maha: string; antar: string } {
-  const ts = targetDate.getTime();
-  for (const maha of chart.vimshottariDashas) {
-    const ms = new Date(maha.startDate).getTime();
-    const me = new Date(maha.endDate).getTime();
-    if (ts >= ms && ts <= me) {
-      let antar = '';
-      if (maha.children) {
-        for (const a of maha.children) {
-          const as = new Date(a.startDate).getTime();
-          const ae = new Date(a.endDate).getTime();
-          if (ts >= as && ts <= ae) {
-            antar = a.lord;
-            break;
-          }
-        }
-      }
-      return { maha: maha.lord, antar: antar || maha.lord };
-    }
-  }
-  return { maha: chart.vimshottariDashas[0]?.lord || 'Sun', antar: 'Moon' };
-}
-
-/**
- * Real 12-month Dream Auto-Planner for any target year (e.g., 2027).
- * Uses real astronomy-engine planetary transits + moon phase searches + natal Ashtakavarga & Dashas.
- */
+/** Compare every local noon, not just the middle of the month. */
 export function computeYearAutoPlan(
   year: number,
   chart: FullChartResult,
   settings: CalculationSettings
 ): YearAutoPlan {
+  const clock = planningClock(chart.profile);
   const months: MonthPlan[] = [];
-  const ascIdx = chart.ascendantSignIndex;
-
+  const byMonth: MonthPlan['highlights'][] = [];
+  const sample = (dateYmd: string) => {
+    const instant = clock.noon(dateYmd);
+    const sky = computeTransits(instant, settings, chart.ascendantSignIndex).planets;
+    return { dateYmd, sky, reading: chartReading(chart, sky, instant) };
+  };
+  let previous = sample(`${year - 1}-12-31`);
   for (let m = 0; m < 12; m++) {
-    const midDate = new Date(Date.UTC(year, m, 15, 12, 0, 0));
-    const transits = computeTransits(midDate, settings, ascIdx);
-    const byId = (id: PlanetPosition['id']) => transits.planets.find((p) => p.id === id)!;
-
-    const jup = byId('Jupiter');
-    const sat = byId('Saturn');
-    const sun = byId('Sun');
-    const mar = byId('Mars');
-    const ven = byId('Venus');
-    const mer = byId('Mercury');
-
-    const jupHouse = ((jup.signIndex - ascIdx + 12) % 12) + 1;
-    const satHouse = ((sat.signIndex - ascIdx + 12) % 12) + 1;
-    const sunHouse = ((sun.signIndex - ascIdx + 12) % 12) + 1;
-    const marHouse = ((mar.signIndex - ascIdx + 12) % 12) + 1;
-    const venHouse = ((ven.signIndex - ascIdx + 12) % 12) + 1;
-
-    const sunBindus = chart.ashtakavarga.sarva[sun.signIndex] ?? 28;
-    const jupBindus = chart.ashtakavarga.sarva[jup.signIndex] ?? 28;
-
-    const retrogrades: string[] = [];
-    if (mer.isRetrograde) retrogrades.push('Mercury');
-    if (ven.isRetrograde) retrogrades.push('Venus');
-    if (mar.isRetrograde) retrogrades.push('Mars');
-    if (jup.isRetrograde) retrogrades.push('Jupiter');
-    if (sat.isRetrograde) retrogrades.push('Saturn');
-
-    // Real New Moon & Full Moon inside this month via astronomy-engine
-    const startMonth = new Date(Date.UTC(year, m, 1, 0, 0, 0));
-    const nm = Astronomy.SearchMoonPhase(0, startMonth, 31);
-    const fm = Astronomy.SearchMoonPhase(180, startMonth, 31);
-    const newMoonDate = nm && nm.date.getUTCMonth() === m ? formatYmd(nm.date) : null;
-    const fullMoonDate = fm && fm.date.getUTCMonth() === m ? formatYmd(fm.date) : null;
-
-    const dasha = getDashaAtDate(chart, midDate);
-
-    // Deterministic scores grounded in house activation + Ashtakavarga + retrogrades
-    let wealthScore = 3;
-    if ([2, 5, 9, 10, 11].includes(jupHouse)) wealthScore += 1;
-    if ([2, 11, 10, 1].includes(sunHouse)) wealthScore += 1;
-    if ([2, 11, 7, 1].includes(venHouse)) wealthScore += 0.5;
-    if (jupBindus >= 30) wealthScore += 0.5;
-    if (mer.isRetrograde) wealthScore -= 0.7;
-    if (ven.isRetrograde) wealthScore -= 0.5;
-
-    let careerScore = 3;
-    if ([1, 6, 10, 11].includes(sunHouse)) careerScore += 1;
-    if ([1, 10, 11, 9].includes(jupHouse)) careerScore += 0.8;
-    if ([3, 6, 10, 11].includes(marHouse)) careerScore += 0.6;
-    if (sunBindus >= 30) careerScore += 0.5;
-    if (mar.isRetrograde) careerScore -= 0.6;
-
-    let relationshipScore = 3;
-    if ([1, 5, 7, 11].includes(venHouse)) relationshipScore += 1;
-    if ([1, 5, 7, 9].includes(jupHouse)) relationshipScore += 0.8;
-    if (ven.isRetrograde) relationshipScore -= 0.8;
-
-    let energyScore = 3;
-    if ([1, 3, 6, 10, 11].includes(sunHouse)) energyScore += 0.8;
-    if ([6, 8, 12].includes(marHouse)) energyScore -= 0.5;
-    if ([8, 12].includes(sunHouse)) energyScore -= 0.4;
-    if (retrogrades.length >= 3) energyScore -= 0.6;
-
-    const clamp = (n: number) => Math.max(1, Math.min(5, Math.round(n)));
-    const wS = clamp(wealthScore);
-    const cS = clamp(careerScore);
-    const rS = clamp(relationshipScore);
-    const eS = clamp(energyScore);
-
-    const avg = (wS + cS + rS + eS) / 4;
-    const isGoldenMonth = avg >= 3.9 || (wS >= 5 && cS >= 4);
-    const overallTag: MonthPlan['overallTag'] = isGoldenMonth
-      ? 'Golden Month'
-      : avg >= 3.4
-        ? 'Momentum'
-        : mer.isRetrograde || ven.isRetrograde || avg < 2.8
-          ? 'Rest & Review'
-          : 'Steady Build';
-
-    const dominantPlanet: ClassicalPlanetId =
-      wS >= cS && wS >= rS ? 'Jupiter' : cS >= rS ? 'Sun' : 'Venus';
-
-    const theme =
-      wS >= 5
-        ? 'Peak Income & Opportunity Window'
-        : cS >= 5
-          ? 'Visibility, Launches & Promotion'
-          : isGoldenMonth && mer.isRetrograde
-            ? 'Golden Opportunity · Verify Details'
-            : mer.isRetrograde
-              ? 'Audit, Edit & Renegotiate'
-              : ven.isRetrograde
-                ? 'Values, Pricing & Heart Alignment'
-                : jupHouse === 10 || jupHouse === 11
-                  ? 'Scale What Already Works'
-                  : sunHouse === 12 || sunHouse === 8
-                    ? 'Deep Rest, Strategy & Inner Reset'
-                    : 'Consistent Systems & Habit Building';
-
-    const bestFor =
-      wS >= 4 && cS >= 4
-        ? 'Pitching, raising rates, launching products, closing key deals'
-        : mer.isRetrograde
-          ? 'Fixing bottlenecks, updating portfolios, reconnecting with past leads'
-          : rS >= 4
-            ? 'Partnerships, collaborations, client trust, creative polish'
-            : 'Building steady assets, gym/sleep discipline, deep focus blocks';
-
-    const cautionNote =
-      retrogrades.length > 0
-        ? `${retrogrades.join(', ')} retrograde — double-check details, budgets, and timelines.`
-        : sunHouse === 8 || sunHouse === 12
-          ? 'Protect sleep and lower overwhelm; avoid impulsive commitments.'
-          : 'Clean forward sky — execute your top 1–2 priorities without distraction.';
-
-    const suggestedTasks: MonthPlan['suggestedTasks'] = [
-      {
-        title:
-          wS >= 4
-            ? `Launch or pitch a high-leverage money offer in ${MONTH_SHORT[m]}`
-            : `Audit income, expenses, and recurring leaks in ${MONTH_SHORT[m]}`,
-        category: 'money',
-        why: `Wealth flow rated ${wS}/5 · Sun in H${sunHouse}, Jupiter in H${jupHouse}.`,
-      },
-      {
-        title:
-          cS >= 4
-            ? `Publish your flagship work or ask for expanded scope`
-            : `Refine systems, portfolio, and skill stack quietly`,
-        category: 'career',
-        why: `Career momentum ${cS}/5 under ${dasha.maha}/${dasha.antar} chapter.`,
-      },
-      {
-        title:
-          energyScore <= 2.6
-            ? `Prioritize 7.5+ hrs sleep & restorative walks all month`
-            : `Lock in 4× weekly strength/movement + morning sunlight`,
-        category: 'health',
-        why: `Body energy score ${eS}/5 · Mars in H${marHouse}.`,
-      },
-    ];
-
-    const distanceFrom: string[] = [];
-    if (mer.isRetrograde) distanceFrom.push('Signing vague contracts without a second read');
-    if (ven.isRetrograde) distanceFrom.push('Impulse luxury purchases or hasty relationship ultimatums');
-    if (mar.isRetrograde) distanceFrom.push('Forcing arguments or rushing physical overload');
-    if (sunHouse === 8 || sunHouse === 12) distanceFrom.push('Late-night overwork and high-ego confrontations');
-    if (wS <= 2) distanceFrom.push('Speculative bets or big unresearched financial leaps');
-    if (distanceFrom.length === 0) {
-      distanceFrom.push('Scattering attention across too many side projects at once');
-      distanceFrom.push('Skipping sleep or recovery just because energy feels high');
+    const count = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
+    const events: string[] = [];
+    const days = Array.from({ length: count }, (_, i) => {
+      const day = sample(formatYmd(new Date(Date.UTC(year, m, i + 1))));
+      const date = `${MONTH_SHORT[m]} ${i + 1}`;
+      const prior = previous.reading.period;
+      const now = day.reading.period;
+      if (prior.maha !== now.maha || prior.antar !== now.antar) {
+        events.push(`${date} · Dasha shifts to ${now.maha} / ${now.antar}`);
+      }
+      for (const p of day.sky) {
+        if (p.dignity === 'Outer' || p.id === 'Moon') continue;
+        const before = previous.sky.find(q => q.id === p.id)!;
+        if (p.signIndex !== before.signIndex) {
+          events.push(`${date} · ${p.id} enters ${p.signName}, H${p.houseNumber} · ${houses[p.houseNumber].topic}`);
+        }
+        if (p.dignity !== 'Node' && p.isRetrograde !== before.isRetrograde) {
+          events.push(`${date} · ${p.id} turns ${p.isRetrograde ? 'retrograde' : 'direct'} in H${p.houseNumber}`);
+        }
+      }
+      previous = day;
+      return day;
+    });
+    byMonth.push(days.map(({dateYmd, reading}) => ({ dateYmd, reading })));
+    const avg = (key: keyof ChartReading['scores']) =>
+      Math.round(days.reduce((sum,d) => sum + d.reading.scores[key], 0) / days.length * 10) / 10;
+    const explain = (key: keyof ChartReading['scores']) => {
+      const ranked = days.slice().sort((a,b) => b.reading.scores[key] - a.reading.scores[key] || b.reading.priority - a.reading.priority);
+      const peak = ranked[0], quieter = ranked[count - 1];
+      return `High · ${peak.dateYmd} (${peak.reading.scores[key]}/5). ${peak.reading.scoreDetails[key]} Review · ${quieter.dateYmd} (${quieter.reading.scores[key]}/5). ${quieter.reading.reason}.`;
+    };
+    const wealthScore = avg('money'), careerScore = avg('career');
+    const relationshipScore = avg('relationships'), energyScore = avg('health');
+    const overall = (wealthScore + careerScore + relationshipScore + energyScore) / 4;
+    const isGoldenMonth = overall >= 3.65;
+    const overallTag = isGoldenMonth ? 'Golden Month' : overall >= 3.35 ? 'Momentum' :
+      overall < 2.95 ? 'Rest & Review' : 'Steady Build';
+    const rank = (d: typeof days[number]) => d.reading.priority + Math.max(...Object.values(d.reading.scores)) * 0.45;
+    const highlights: MonthPlan['highlights'] = [];
+    // Choose a distinct action from each part of the month.
+    for (let part = 0; part < 3; part++) {
+      const candidates = days.slice(Math.floor(count * part / 3), Math.floor(count * (part + 1) / 3))
+        .sort((a,b) => rank(b) - rank(a));
+      const { dateYmd, reading } = candidates.find(c => !highlights.some(h => h.reading.action === c.reading.action)) || candidates[0];
+      highlights.push({ dateYmd, reading });
     }
-
+    const peak = [...days].sort((a,b) => rank(b) - rank(a))[0];
+    const review = [...days].sort((a,b) => a.reading.priority - b.reading.priority)[0];
+    const planet = (id: PlanetPosition['id']) => peak.sky.find(p => p.id === id)!;
+    const phase = (angle: number) => {
+      const first = clock.noon(days[0].dateYmd);
+      const event = Astronomy.SearchMoonPhase(angle, new Date(first.getTime() - 13 * 3600000), 33);
+      if (!event) return null;
+      const ymd = clock.localDate(event.date);
+      if (ymd < days[0].dateYmd) {
+        const next = Astronomy.SearchMoonPhase(angle, new Date(event.date.getTime() + 86400000), 32);
+        return next && clock.localDate(next.date) <= days[count-1].dateYmd ? clock.localDate(next.date) : null;
+      }
+      return ymd <= days[count - 1].dateYmd ? ymd : null;
+    };
+    const solar = days[count - 1].sky.find(p => p.id === 'Sun')!;
+    const solarTheme = houses[solar.houseNumber];
+    const solarLord = chart.planets.find(p => p.id === RASHIS[solar.signIndex].lord)!;
     months.push({
-      monthIndex: m,
-      monthName: MONTH_NAMES[m],
-      shortName: MONTH_SHORT[m],
-      year,
-      theme,
-      dominantPlanet,
-      wealthScore: wS,
-      careerScore: cS,
-      relationshipScore: rS,
-      energyScore: eS,
-      overallTag,
-      isGoldenMonth,
-      jupiterHouse: jupHouse,
-      saturnHouse: satHouse,
-      sunHouse,
-      marsHouse: marHouse,
-      retrogrades,
-      newMoonDate,
-      fullMoonDate,
-      activeMaha: dasha.maha,
-      activeAntar: dasha.antar,
-      bestFor,
-      cautionNote,
-      distanceFrom,
-      suggestedTasks,
+      year, monthIndex: m, monthName: MONTH_NAMES[m], shortName: MONTH_SHORT[m], dayCount: count,
+      theme: solarTheme.topic, dominantPlanet: RASHIS[solar.signIndex].lord, overallTag, isGoldenMonth,
+      solarReading: `The Sun ends ${MONTH_NAMES[m]} in ${solar.signName} (H${solar.houseNumber}). Its ruler ${solarLord.id} occupies H${solarLord.houseNumber} in your natal chart, linking this month with ${houses[solarLord.houseNumber].topic.toLowerCase()}. ${solarTheme.reading}`,
+      scoreDetails: { money: explain('money'), career: explain('career'), relationships: explain('relationships'), health: explain('health') },
+      wealthScore, careerScore, relationshipScore, energyScore, events, highlights,
+      reviewDay: { dateYmd: review.dateYmd, reading: review.reading },
+      activeMaha: peak.reading.period.maha, activeAntar: peak.reading.period.antar,
+      jupiterHouse: planet('Jupiter').houseNumber, saturnHouse: planet('Saturn').houseNumber,
+      sunHouse: planet('Sun').houseNumber, marsHouse: planet('Mars').houseNumber,
+      retrogrades: peak.sky.filter(p => p.isRetrograde && p.dignity !== 'Outer' && p.dignity !== 'Node').map(p => p.name),
+      newMoonDate: phase(0), fullMoonDate: phase(180),
+      bestFor: `${peak.dateYmd} · ${peak.reading.action}. ${peak.reading.reason}.`,
+      cautionNote: `${review.dateYmd} · ${review.reading.caution}. ${review.reading.reason}.`,
+      distanceFrom: [...new Set([review.reading.caution, peak.reading.caution])],
+      suggestedTasks: highlights.map(({ dateYmd, reading }) => ({
+        dateYmd, title: reading.action, category: reading.category, why: reading.reason,
+      })),
     });
   }
-
-  const goldenMonths = months.filter((mo) => mo.isGoldenMonth).map((mo) => mo.monthIndex);
-  const wealthPeakMonths = months
-    .slice()
-    .sort((a, b) => b.wealthScore - a.wealthScore || b.careerScore - a.careerScore)
-    .slice(0, 3)
-    .map((mo) => mo.monthIndex)
-    .sort((a, b) => a - b);
-
-  const quarterThemes = (['Q1', 'Q2', 'Q3', 'Q4'] as const).map((q, qi) => {
-    const slice = months.slice(qi * 3, qi * 3 + 3);
-    const best = slice.slice().sort((a, b) => b.wealthScore + b.careerScore - (a.wealthScore + a.careerScore))[0];
+  const wealthPeakMonths = [...months].sort((a,b) => b.wealthScore - a.wealthScore || b.careerScore - a.careerScore)
+    .slice(0,3).map(m => m.monthIndex).sort((a,b) => a-b);
+  const yearGoalsSuggested = (['Q1','Q2','Q3','Q4'] as const).map((quarter, i) => {
+    const group = months.slice(i*3, i*3+3);
+    const domains = (mo: MonthPlan) => ({
+      career: mo.careerScore, money: mo.wealthScore, relationships: mo.relationshipScore, health: mo.energyScore,
+    });
+    const options = group.flatMap(mo => (Object.keys(domains(mo)) as Array<keyof ReturnType<typeof domains>>)
+      .map(focus => ({ focus, mo, score: domains(mo)[focus] })));
+    const { mo, focus, score } = options.sort((a,b) => b.score-a.score)[0];
+    const relevant = { career: [3,9,10,11], money:[2,8], health:[6,12], relationships:[4,7] };
+    const point = byMonth[mo.monthIndex].filter(day => relevant[focus].includes(day.reading.house))
+      .sort((a,b) => b.reading.scores[focus] - a.reading.scores[focus] || b.reading.priority - a.reading.priority)[0];
     return {
-      quarter: q,
-      title:
-        qi === 0
-          ? `Set Foundations & Seed ${best.shortName}`
-          : qi === 1
-            ? `Expand Reach Around ${best.shortName}`
-            : qi === 2
-              ? `Harvest Deals & Refine Systems`
-              : `Compound Gains & Plan Next Cycle`,
-      focus: (best.wealthScore >= best.careerScore ? 'money' : 'career') as 'money' | 'career',
-      rationale: `${best.monthName} stands out in ${q} (Wealth ${best.wealthScore}/5, Career ${best.careerScore}/5, ${best.activeMaha}/${best.activeAntar} chapter).`,
+      quarter, focus, monthIndex: mo.monthIndex, title: point.reading.action,
+      rationale: `${mo.monthName} leads this quarter for ${focus} (${score}/5). ${point.dateYmd} · ${point.reading.reason}. Dasha · ${point.reading.period.label}.`,
     };
   });
-
-  const peakNames = wealthPeakMonths.map((i) => MONTH_SHORT[i]).join(', ');
-
+  const rising = RASHIS[chart.ascendantSignIndex].name;
+  const mainPeriod = byMonth[0][0].reading.period;
+  const endPeriod = byMonth[11].at(-1)!.reading.period;
+  const phases = !mainPeriod.lords.length || !endPeriod.lords.length ? 'Some dates lie outside the calculated dasha periods' : mainPeriod.maha === endPeriod.maha && mainPeriod.antar === endPeriod.antar
+    ? `${mainPeriod.maha} / ${mainPeriod.antar} spans the year`
+    : `The year moves from ${mainPeriod.maha} / ${mainPeriod.antar} to ${endPeriod.maha} / ${endPeriod.antar}`;
   return {
-    year,
-    headline: `Your ${year} Divine Blueprint`,
-    overview: `Based on your ${RASHIS[ascIdx].name} Rising chart and real ${year} planetary transits, your strongest wealth & growth peaks cluster around ${peakNames}. Align big launches with Golden Months and treat retrograde windows as calm upgrade seasons.`,
-    goldenMonths,
-    wealthPeakMonths,
-    months,
-    yearGoalsSuggested: quarterThemes,
+    year, months, yearGoalsSuggested, wealthPeakMonths,
+    goldenMonths: months.filter(m => m.isGoldenMonth).map(m => m.monthIndex),
+    headline: `${year} · ${rising} rising`,
+    overview: `${phases}. Your strongest monthly resource scores fall in ${wealthPeakMonths.map(i => MONTH_NAMES[i]).join(', ')}. The quarterly priorities below compare all ${months.reduce((total,m) => total + m.dayCount,0)} local dates.`,
   };
 }
 
-/**
- * Signature USP: Personalized Wealth & Money-Making Direction Engine
- * derived from 2nd, 10th, 11th houses, D2 Hora, D10 Dashamsha, Shadbala, Ashtakavarga, and Dhana Yogas.
- */
 export function computeWealthDirection(
   chart: FullChartResult,
   yearPlan: YearAutoPlan
@@ -1004,98 +866,30 @@ export function computeRemedyHabits(chart: FullChartResult): RemedyHabit[] {
   const byRatio = chart.shadbala.slice().sort((a, b) => a.strengthRatio - b.strengthRatio);
   const weakSet = new Set(byRatio.slice(0, 3).map((s) => s.planet));
 
-  const library: RemedyHabit[] = [
-    {
-      id: 'remedy-sun-water',
-      title: 'Offer water to the morning Sun (Surya Arghya) & get 5 min daylight',
-      planet: 'Sun',
-      timeSlot: 'Morning',
-      category: 'remedy',
-      priority: weakSet.has('Sun') ? 'Core Remedy' : 'Daily Support',
-      whyChart: weakSet.has('Sun')
-        ? 'Sun is a developing planet in your Shadbala — sunrise water & light build confidence and vitality.'
-        : 'Anchors circadian energy, clarity, and leadership presence.',
-      durationLabel: '5 min',
-    },
-    {
-      id: 'remedy-mercury-nophone',
-      title: 'No phone for the first 45 min + read 10 pages',
-      planet: 'Mercury',
-      timeSlot: 'Morning',
-      category: 'mind',
-      priority: weakSet.has('Mercury') ? 'Core Remedy' : 'Daily Support',
-      whyChart: weakSet.has('Mercury')
-        ? 'Calms mental scatter and directly sharpens Mercury focus, speech, and deal clarity.'
-        : 'Protects deep cognitive sharpness before messages pull attention away.',
-      durationLabel: '20 min',
-    },
-    {
-      id: 'remedy-moon-water',
-      title: 'Hydrate 8 glasses of water + 5 slow breaths before meals',
-      planet: 'Moon',
-      timeSlot: 'Midday',
-      category: 'body',
-      priority: weakSet.has('Moon') ? 'Core Remedy' : 'Daily Support',
-      whyChart: weakSet.has('Moon')
-        ? 'Supports Moon emotional balance, calm digestion, and steady intuition.'
-        : 'Keeps emotional rhythm grounded across busy hours.',
-      durationLabel: 'All day',
-    },
-    {
-      id: 'remedy-mars-gym',
-      title: 'Strength workout, brisk walk, or gym session',
-      planet: 'Mars',
-      timeSlot: 'Midday',
-      category: 'body',
-      priority: weakSet.has('Mars') ? 'Core Remedy' : 'Daily Support',
-      whyChart: weakSet.has('Mars')
-        ? 'Channels Mars into disciplined strength, courage, and clear follow-through.'
-        : 'Builds physical stamina and burns nervous tension.',
-      durationLabel: '40 min',
-    },
-    {
-      id: 'remedy-jupiter-wisdom',
-      title: 'Ship 1 high-leverage money/career action in Golden Window',
-      planet: 'Jupiter',
-      timeSlot: 'Midday',
-      category: 'wealth',
-      priority: weakSet.has('Jupiter') ? 'Core Remedy' : 'Daily Support',
-      whyChart: weakSet.has('Jupiter')
-        ? 'Strengthens Jupiter through purposeful growth and generous contribution.'
-        : 'Turns timing awareness into real compounding income.',
-      durationLabel: '60 min',
-    },
-    {
-      id: 'remedy-venus-joy',
-      title: 'Tidy your desk + 10 min evening gratitude or creative calm',
-      planet: 'Venus',
-      timeSlot: 'Evening',
-      category: 'remedy',
-      priority: weakSet.has('Venus') ? 'Core Remedy' : 'Daily Support',
-      whyChart: weakSet.has('Venus')
-        ? 'Balances Venus with beauty, gratitude, and calm self-worth.'
-        : 'Closes the workday gracefully and welcomes restful sleep.',
-      durationLabel: '10 min',
-    },
-    {
-      id: 'remedy-saturn-sleep',
-      title: 'Screens off 30 min before bed & consistent lights-out',
-      planet: 'Saturn',
-      timeSlot: 'Evening',
-      category: 'body',
-      priority: weakSet.has('Saturn') ? 'Core Remedy' : 'Daily Support',
-      whyChart: weakSet.has('Saturn')
-        ? 'Honors Saturn discipline with restorative rhythm and steady consistency.'
-        : 'Locks in deep recovery so tomorrow’s focus stays sharp.',
-      durationLabel: 'Evening',
-    },
+  // Preserve the original identifiers so existing completion logs still match.
+  const habits: Array<[ClassicalPlanetId, string, RemedyHabit['timeSlot'], RemedyHabit['category']]> = [
+    ['Sun', 'remedy-sun-water', 'Morning', 'remedy'],
+    ['Mercury', 'remedy-mercury-nophone', 'Morning', 'mind'],
+    ['Moon', 'remedy-moon-water', 'Midday', 'body'],
+    ['Mars', 'remedy-mars-gym', 'Midday', 'body'],
+    ['Jupiter', 'remedy-jupiter-wisdom', 'Midday', 'wealth'],
+    ['Venus', 'remedy-venus-joy', 'Evening', 'remedy'],
+    ['Saturn', 'remedy-saturn-sleep', 'Evening', 'body'],
   ];
-
-  // Bubble core remedies first, keeping natural Morning -> Midday -> Evening flow inside each group
-  return library.sort((a, b) => {
-    if (a.priority === b.priority) return 0;
-    return a.priority === 'Core Remedy' ? -1 : 1;
-  });
+  return habits.map<RemedyHabit>(([planet,id,timeSlot,category]) => {
+    const position = chart.planets.find(p => p.id === planet)!;
+    const strength = chart.shadbala.find(s => s.planet === planet)!;
+    const theme = houses[position.houseNumber];
+    const core = weakSet.has(planet);
+    const [gift, caution, practice, support] = talent[planet];
+    const purpose = core ? 'Practice for ' + caution.toLowerCase() : 'Build on ' + gift.toLowerCase();
+    return {
+      id, planet, timeSlot, category, durationLabel: '10 min',
+      priority: core ? 'Core Remedy' : 'Daily Support',
+      title: core ? support : practice,
+      whyChart: `${planet} in ${position.signName}, H${position.houseNumber} · ${strength.strengthRatio.toFixed(2)}× strength. ${purpose} in ${theme.topic.toLowerCase()}. ${theme.reading}`,
+    };
+  }).sort((a,b) => Number(b.priority === 'Core Remedy') - Number(a.priority === 'Core Remedy'));
 }
 
 export function getLocalTodayYmd(utcOffsetMinutes?: number): string {
@@ -1131,7 +925,8 @@ export function computeActionEnergyScore(
         : 2;
   const energyPts = Math.min(10, Math.round((wellness.energy / 5) * 5) + moodBonus);
   const phonePts = wellness.noPhoneMorning ? 5 : 0;
-  const bodyContribution = Math.max(8, Math.min(50, sleepPts + waterPts + movePts + energyPts + phonePts));
+  const chartOnly = wellness.checkInConfirmed === false;
+  const bodyContribution = chartOnly ? 0 : Math.max(8, Math.min(50, sleepPts + waterPts + movePts + energyPts + phonePts));
 
   // Sky half (0..50): focus & wealth rating, waxing flow, Sandhi & retrograde friction
   const baseSky = ((schedule.focusRating + schedule.wealthRating) / 10) * 34;
@@ -1140,26 +935,25 @@ export function computeActionEnergyScore(
   const retroPenalty = Math.min(10, schedule.retrogradePlanets.length * 2.5);
   const skyContribution = Math.max(10, Math.min(50, Math.round(baseSky + waxPts + sandhiPenalty - retroPenalty)));
 
-  const score = Math.max(18, Math.min(98, bodyContribution + skyContribution));
+  const score = chartOnly ? skyContribution * 2 : Math.max(18, Math.min(98, bodyContribution + skyContribution));
   const label: ActionEnergySummary['label'] =
     score >= 78 ? 'Peak Flow' : score >= 62 ? 'Steady Drive' : score >= 45 ? 'Gentle Pace' : 'Recover First';
 
-  const leanInto: string[] = [];
-  if (schedule.goldenWindows[0]) {
-    leanInto.push(`Your single highest-leverage move during ${schedule.goldenWindows[0].timeRange}`);
-  }
+  const leanInto = [`${schedule.reading.action} · ${schedule.preferredWindow}`];
   if (schedule.isWaxing) {
     leanInto.push('Pitching, publishing, starting fresh drafts, and asking directly');
   } else {
     leanInto.push('Finishing open loops, editing work, simplifying clutter, and clearing admin');
   }
-  if (wellness.sleepHours >= 7) {
+  if (chartOnly) {
+    leanInto.push(schedule.reading.interpretation);
+  } else if (wellness.sleepHours >= 7) {
     leanInto.push('Deep, uninterrupted 25–45 minute focus blocks before checking messages');
   } else {
     leanInto.push('Short 15-minute wins, hydration, and an early bedtime tonight');
   }
 
-  const distanceFrom: string[] = [];
+  const distanceFrom: string[] = [schedule.reading.caution];
   if (schedule.cautionWindows[0]) {
     distanceFrom.push(`Big irreversible decisions during ${schedule.cautionWindows[0].label} (${schedule.cautionWindows[0].timeRange})`);
   }
@@ -1169,15 +963,16 @@ export function computeActionEnergyScore(
   if (schedule.retrogradePlanets.includes('Mercury')) {
     distanceFrom.push('Sending rushed agreements or emotional texts without proofreading');
   }
-  if (wellness.waterGlasses < 4 || wellness.sleepHours < 6.5) {
+  if (!chartOnly && (wellness.waterGlasses < 4 || wellness.sleepHours < 6.5)) {
     distanceFrom.push('Pushing heavy caffeine or guilt-driven hustle on low recovery');
   }
   if (distanceFrom.length < 3) {
     distanceFrom.push('Doomscrolling in the first 30 minutes after waking or comparing timelines');
   }
 
-  const headlineAdvice =
-    label === 'Peak Flow'
+  const headlineAdvice = chartOnly
+    ? 'Confirm your check-in below to include sleep, mood and activity.'
+    : label === 'Peak Flow'
       ? 'You have both recovery and clear timing behind you — finish your boldest move early.'
       : label === 'Steady Drive'
         ? 'Solid momentum today. Protect one golden window and skip noisy busywork.'
@@ -1188,6 +983,7 @@ export function computeActionEnergyScore(
   return {
     score,
     label,
+    chartOnly,
     skyContribution,
     bodyContribution,
     headlineAdvice,
@@ -1206,7 +1002,7 @@ export function computeWeeklyCosmicPlan(
   settings: CalculationSettings
 ): WeeklyCosmicPlan {
   const [y, m, d] = startDateYmd.split('-').map(Number);
-  const startUtc = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1, 12, 0, 0));
+  const startUtc = new Date(Date.UTC(y, m - 1, d, 12));
   const shortDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   const days: WeekDaySummary[] = [];
@@ -1214,16 +1010,16 @@ export function computeWeeklyCosmicPlan(
     const dt = new Date(startUtc.getTime() + i * 86_400_000);
     const ymd = formatYmd(dt);
     const sch = computeDayCosmicSchedule(ymd, chart, settings, 'money');
-    const combined = sch.wealthRating + sch.focusRating - (sch.isMoonSandhi ? 2 : 0);
-    const tag: WeekDaySummary['tag'] =
-      sch.isMoonSandhi || combined <= 5
-        ? 'Caution Day'
-        : combined >= 8
-          ? 'Golden Day'
-          : 'Steady';
-
+    const reading = sch.reading;
+    const tag = reading.priority >= 3.65 ? 'Golden Day' : reading.priority < 2.8 ? 'Caution Day' : 'Steady';
+    const hora = sch.horas.filter(h => !h.isCaution).sort((a,b) => {
+      const fit = (h: HoraWindow) => 2 * Number(h.planet === reading.ruler)
+        + Number(reading.period.lords.includes(h.planet))
+        + (chart.shadbala.find(p => p.planet === h.planet)?.strengthRatio ?? 0);
+      return fit(b) - fit(a);
+    })[0];
     days.push({
-      dateYmd: ymd,
+      dateYmd: ymd, reading,
       shortDay: shortDays[dt.getUTCDay()],
       dayNum: String(dt.getUTCDate()),
       moonSignName: sch.moonSignName,
@@ -1233,71 +1029,36 @@ export function computeWeeklyCosmicPlan(
       wealthRating: sch.wealthRating,
       focusRating: sch.focusRating,
       tag,
-      leanInto: sch.isWaxing
-        ? `Move forward on ${sch.moonSignName} Moon tasks & book ${sch.goldenWindows[0]?.label || 'midday focus'}.`
-        : `Finish open loops, review numbers, and simplify on ${sch.moonSignName} Moon.`,
-      distanceFrom: sch.isMoonSandhi
-        ? 'Pause brand-new starts during the Moon sign shift.'
-        : `Avoid big promises inside ${sch.cautionWindows[0]?.label || 'Rahu Kaal'} (${sch.cautionWindows[0]?.timeRange || 'low hour'}).`,
-      bestWindow: sch.goldenWindows[0]?.timeRange || 'Midday peak',
-      cautionWindow: sch.cautionWindows[0]?.timeRange || 'Rahu Kaal',
+      leanInto: reading.action,
+      distanceFrom: reading.caution,
+      bestWindow: `${hora.planet} · ${hora.timeRange}`,
+      cautionWindow: sch.cautionWindows.find(w => w.label === 'Rahu Kaal')!.timeRange,
     });
   }
 
-  const goldenDay = days
-    .slice()
-    .sort((a, b) => (b.wealthRating + b.focusRating - (b.isMoonSandhi ? 3 : 0)) - (a.wealthRating + a.focusRating - (a.isMoonSandhi ? 3 : 0)))[0];
-
-  const cautionDay = days
-    .slice()
-    .sort((a, b) => (a.wealthRating + a.focusRating - (a.isMoonSandhi ? 3 : 0)) - (b.wealthRating + b.focusRating - (b.isMoonSandhi ? 3 : 0)))[0];
-
-  const waxingCount = days.filter((dy) => dy.isWaxing).length;
+  const ranked = days.slice().sort((a,b) => b.reading.priority - a.reading.priority);
+  const goldenDay = ranked[0];
+  const cautionDay = ranked[6];
   const endDt = new Date(startUtc.getTime() + 6 * 86_400_000);
-  const rangeLabel = `${MONTH_SHORT[startUtc.getUTCMonth()]} ${startUtc.getUTCDate()} – ${MONTH_SHORT[endDt.getUTCMonth()]} ${endDt.getUTCDate()}`;
-
-  const weekTheme =
-    waxingCount >= 4
-      ? 'Build, Pitch & Follow Through'
-      : waxingCount <= 2
-        ? 'Simplify, Audit & Restore Energy'
-        : 'Balance Output with Smart Editing';
-
-  const weekLeanInto = [
-    `Schedule your hardest call or creative ship on ${goldenDay.shortDay} (${goldenDay.dayNum}) · ${goldenDay.bestWindow}`,
-    'Lock in morning water + 10-minute movement before opening social apps',
-    'Close 1 overdue task you have been procrastinating on since last week',
-  ];
-
-  const weekDistanceFrom = [
-    `Keep ${cautionDay.shortDay} (${cautionDay.dayNum}) light — skip high-stakes debates or rushed signings`,
-    'Saying yes to draining favors that crowd out your Golden Day window',
-    'Judging progress only by mood instead of small completed reps',
-  ];
-
-  const suggestedWeeklyTodos: WeeklyCosmicPlan['suggestedWeeklyTodos'] = [
-    {
-      title: `Ship your #1 money or career priority on ${goldenDay.shortDay}`,
-      dateYmd: goldenDay.dateYmd,
-      category: 'money',
-      timeWindow: goldenDay.bestWindow,
-      why: `Strongest flow day of the week (Wealth ${goldenDay.wealthRating}/5, Focus ${goldenDay.focusRating}/5).`,
-    },
-    {
-      title: `Mid-week money & inbox cleanup`,
-      dateYmd: days[2].dateYmd,
-      category: 'career',
-      timeWindow: days[2].bestWindow,
-      why: 'Clears mental drag so your execution gap stays tiny.',
-    },
-    {
-      title: `Protect rest, walk & early bedtime on ${cautionDay.shortDay}`,
-      dateYmd: cautionDay.dateYmd,
-      category: 'health',
-      timeWindow: 'Evening Wind-Down',
-      why: `Lowest-force day of the week — great for recovery & reflection.`,
-    },
-  ];
+  const rangeLabel = `${MONTH_SHORT[startUtc.getUTCMonth()]} ${startUtc.getUTCDate()}${startUtc.getUTCFullYear() !== endDt.getUTCFullYear() ? ', ' + y : ''} – ${MONTH_SHORT[endDt.getUTCMonth()]} ${endDt.getUTCDate()}, ${endDt.getUTCFullYear()}`;
+  const weekTheme = goldenDay.reading.topic;
+  const chosen = [goldenDay];
+  for (const day of [cautionDay, ...ranked]) {
+    if (chosen.length === 3) break;
+    if (chosen.some(d => d.dateYmd === day.dateYmd || d.leanInto === day.leanInto)) continue;
+    chosen.push(day);
+  }
+  for (const day of ranked) {
+    if (chosen.length === 3) break;
+    if (!chosen.includes(day)) chosen.push(day);
+  }
+  chosen.sort((a,b) => a.dateYmd.localeCompare(b.dateYmd));
+  const weekLeanInto = chosen.map(d => `${d.shortDay} · ${d.leanInto}`);
+  const weekDistanceFrom = chosen.map(d => `${d.shortDay} · ${d.distanceFrom}`);
+  const suggestedWeeklyTodos = chosen.map(d => ({
+    title: d.leanInto, dateYmd: d.dateYmd, category: d.reading.category,
+    timeWindow: d.bestWindow, why: d.reading.reason,
+  }));
 
   return {
     startDateYmd,

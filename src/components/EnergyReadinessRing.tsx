@@ -56,21 +56,21 @@ export const EnergyReadinessRing: React.FC<EnergyReadinessRingProps> = ({
           <span className="text-2xl font-mono font-semibold text-[#241F1C] dark:text-[#F5F0EA] leading-none">
             {energy.score}
           </span>
-          <span className="text-[10px] font-medium text-[#786D63] dark:text-[#B9AFA6] mt-1">
-            {energy.label}
+          <span className="text-[9px] font-medium text-[#786D63] dark:text-[#B9AFA6] mt-1">
+            {energy.chartOnly ? 'Sky only' : energy.label}
           </span>
         </div>
       </div>
 
       <div className="space-y-1.5 min-w-0">
         <p className="text-xs font-medium text-[#3D3160] dark:text-[#C8B8F2]">
-          Action Energy Score
+          {energy.chartOnly ? 'Chart score' : 'Action Energy Score'}
         </p>
         <p className="text-xs text-[#534941] dark:text-[#CFC6BC] leading-relaxed">
           {energy.headlineAdvice}
         </p>
         <p className="text-[11px] font-mono text-[#786D63] dark:text-[#9E938A]">
-          Body {energy.bodyContribution}/50 · Sky {energy.skyContribution}/50
+          {energy.chartOnly ? `Sky ${energy.score}/100` : `Body ${energy.bodyContribution}/50 · Sky ${energy.skyContribution}/50`}
         </p>
       </div>
     </div>

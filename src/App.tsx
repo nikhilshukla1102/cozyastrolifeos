@@ -1,3 +1,8 @@
+import { ProfileProgress } from './components/ProfileProgress';
+import { SwotView } from './components/SwotView';
+import { planningClock } from './astro/chartGuidance';
+import { useProfilePlanner } from './useProfilePlanner';
+import { useYearPlan } from './useYearPlan';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -5,14 +10,12 @@ import {
   CheckCircle2,
   Clock,
   Compass,
-  Menu,
   Moon,
   Plus,
   Sparkles,
   Sun,
   Trash2,
   TrendingUp,
-  X,
 } from 'lucide-react';
 import {
   computeFullChart,
@@ -23,7 +26,7 @@ import {
   computeDayCosmicSchedule,
   computeRemedyHabits,
   computeWealthDirection,
-  computeYearAutoPlan,
+  computeWeeklyCosmicPlan,
   getLocalTodayYmd,
   suggestExecutionMicroStep,
 } from './astro/cosmicPlannerEngine';
@@ -74,6 +77,7 @@ type PrimaryTab = 'today' | 'planner' | 'timing' | 'wealth' | 'universe';
 type UniverseSubTab =
   | 'sky'
   | 'charts'
+  | 'swot'
   | 'dashas'
   | 'panchang'
   | 'strengths'
@@ -84,11 +88,6 @@ const STORAGE_PROFILES_KEY = 'jyotish_kendra_profiles_v1';
 const STORAGE_SETTINGS_KEY = 'jyotish_kendra_settings_v1';
 const STORAGE_ACTIVE_KEY = 'jyotish_kendra_active_profile_v1';
 const STORAGE_THEME_KEY = 'jyotish_kendra_theme_v3';
-const STORAGE_TASKS_KEY = 'jyotish_kendra_tasks_v1';
-const STORAGE_WELLNESS_KEY = 'jyotish_kendra_wellness_v1';
-const STORAGE_CUSTOM_HABITS_KEY = 'jyotish_kendra_custom_habits_v1';
-const STORAGE_GOALS_KEY = 'cozyastro_lifeos_goals_v1';
-
 const AVATAR_TONES = [
   'bg-[#E6D4B8] text-[#4E3718] dark:bg-[#493A27] dark:text-[#F4DEBA]',
   'bg-[#D7E4D5] text-[#28452A] dark:bg-[#273A2B] dark:text-[#CFE5CE]',
@@ -134,10 +133,11 @@ function loadInitialDark(): boolean {
 function createEmptyWellness(dateYmd: string): DailyWellnessLog {
   return {
     dateYmd,
-    completedHabitIds: ['remedy-sun-water'],
-    waterGlasses: 3,
-    gymMinutes: 30,
-    gymType: 'Walk',
+    completedHabitIds: [],
+    checkInConfirmed: false,
+    waterGlasses: 0,
+    gymMinutes: 0,
+    gymType: 'Rest',
     sleepHours: 7.5,
     sleepQuality: 4,
     mood: 'calm',
@@ -145,93 +145,6 @@ function createEmptyWellness(dateYmd: string): DailyWellnessLog {
     noPhoneMorning: false,
     journalEntry: '',
   };
-}
-
-function loadWellnessMap(): Record<string, DailyWellnessLog> {
-  try {
-    const raw = localStorage.getItem(STORAGE_WELLNESS_KEY);
-    if (!raw) return {};
-    return JSON.parse(raw) as Record<string, DailyWellnessLog>;
-  } catch {
-    return {};
-  }
-}
-
-function loadCustomHabits(): RemedyHabit[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_CUSTOM_HABITS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as RemedyHabit[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function createStarterTasks(todayYmd: string): PlannerTask[] {
-  return [
-    {
-      id: 'starter-sun',
-      title: 'Offer morning water to Sun & plan your top 1 priority',
-      dateYmd: todayYmd,
-      timeWindow: 'Sunrise · First 30m',
-      category: 'remedy',
-      done: false,
-      source: 'Daily Rhythm',
-    },
-    {
-      id: 'starter-money',
-      title: 'Spend 45 min on your highest-leverage income skill or outreach',
-      dateYmd: todayYmd,
-      timeWindow: 'Abhijit Golden Window',
-      category: 'money',
-      done: false,
-      source: 'Wealth Blueprint',
-    },
-    {
-      id: 'starter-body',
-      title: 'Complete movement session & hit 8 glasses of water',
-      dateYmd: todayYmd,
-      timeWindow: 'Midday / Afternoon',
-      category: 'health',
-      done: false,
-      source: 'Body Care',
-    },
-  ];
-}
-
-function loadTasks(todayYmd: string): PlannerTask[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_TASKS_KEY);
-    if (!raw) return createStarterTasks(todayYmd);
-    const parsed = JSON.parse(raw) as PlannerTask[];
-    return Array.isArray(parsed) ? parsed : createStarterTasks(todayYmd);
-  } catch {
-    return createStarterTasks(todayYmd);
-  }
-}
-
-function loadExecutionGoals(todayYmd: string): ExecutionGoal[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_GOALS_KEY);
-    if (!raw) {
-      return [
-        {
-          id: 'starter-goal-1',
-          desire: 'Build one steady side-income asset this quarter',
-          friction: 'Overthinking',
-          microStep: suggestExecutionMicroStep('Build one steady side-income asset this quarter', 'Overthinking'),
-          category: 'money',
-          done: false,
-          createdYmd: todayYmd,
-        },
-      ];
-    }
-    const parsed = JSON.parse(raw) as ExecutionGoal[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
 }
 
 export default function App() {
@@ -251,19 +164,19 @@ export default function App() {
   const [language, setLanguage] = useState<SupportedLanguage>('en');
   const [isDark, setIsDark] = useState<boolean>(loadInitialDark);
   const [modalOpen, setModalOpen] = useState(false);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [setupStep, setSetupStep] = useState<number | null>(null);
+  const [plannerMode, setPlannerMode] = useState<'year' | 'todos'>('todos');
   const [toast, setToast] = useState<string | null>(null);
 
   // Productivity & cosmic timing state
   const [selectedDate, setSelectedDate] = useState<string>(() => getLocalTodayYmd());
   const [scheduleGoal, setScheduleGoal] = useState<CosmicGoal>('money');
-  const [plannerYear, setPlannerYear] = useState<number>(2027);
-  const [tasks, setTasks] = useState<PlannerTask[]>(() => loadTasks(getLocalTodayYmd()));
-  const [wellnessMap, setWellnessMap] = useState<Record<string, DailyWellnessLog>>(loadWellnessMap);
-  const [customHabits, setCustomHabits] = useState<RemedyHabit[]>(loadCustomHabits);
-  const [executionGoals, setExecutionGoals] = useState<ExecutionGoal[]>(() =>
-    loadExecutionGoals(getLocalTodayYmd())
-  );
+  const [plannerYear, setPlannerYear] = useState(() => new Date().getFullYear());
+  const activeProfile = profiles.find(p => p.id === activeProfileId) || profiles[0] || null;
+  const {
+    tasks, setTasks, wellnessMap, setWellnessMap, customHabits, setCustomHabits,
+    executionGoals, setExecutionGoals, removePlanner,
+  } = useProfilePlanner(activeProfile?.id || '');
 
   // Chart suite interactive states (Simple friendly view default!)
   const [chartMode, setChartMode] = useState<'simple' | 'pro'>('simple');
@@ -273,7 +186,7 @@ export default function App() {
   const [showTransits, setShowTransits] = useState(false);
   const [selectedPlanetId, setSelectedPlanetId] = useState<PlanetId | null>('Sun');
 
-  const todayYmd = getLocalTodayYmd();
+  const todayYmd = activeProfile ? planningClock(activeProfile).localDate(new Date()) : getLocalTodayYmd();
 
   const pushToast = (msg: string) => {
     setToast(msg);
@@ -300,46 +213,55 @@ export default function App() {
       localStorage.setItem(STORAGE_PROFILES_KEY, JSON.stringify(profiles));
       localStorage.setItem(STORAGE_ACTIVE_KEY, activeProfileId);
       localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
-      localStorage.setItem(STORAGE_TASKS_KEY, JSON.stringify(tasks));
-      localStorage.setItem(STORAGE_WELLNESS_KEY, JSON.stringify(wellnessMap));
-      localStorage.setItem(STORAGE_CUSTOM_HABITS_KEY, JSON.stringify(customHabits));
-      localStorage.setItem(STORAGE_GOALS_KEY, JSON.stringify(executionGoals));
     } catch {
-      // ignore storage errors
+      // Continue in memory when local storage is unavailable.
     }
-  }, [profiles, activeProfileId, settings, tasks, wellnessMap, customHabits, executionGoals]);
-
-  const activeProfile = useMemo(
-    () => profiles.find((p) => p.id === activeProfileId) || profiles[0] || null,
-    [profiles, activeProfileId]
-  );
+  }, [profiles, activeProfileId, settings]);
 
   const chart = useMemo(
-    () => (activeProfile ? computeFullChart(activeProfile, settings) : null),
-    [activeProfile, settings]
+    () => (hasEnteredWorkspace && activeProfile ? computeFullChart(activeProfile, settings) : null),
+    [activeProfile, settings, hasEnteredWorkspace]
   );
 
+  const [transitMinute, setTransitMinute] = useState(() => Date.now());
+  useEffect(() => {
+    if (!showTransits || primaryTab !== 'universe' || universeTab !== 'charts') return;
+    setTransitMinute(Date.now());
+    const timer = window.setInterval(() => setTransitMinute(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, [showTransits, primaryTab, universeTab]);
+  const timingChart = setupStep === 0 ? null : chart;
   const liveTransits = useMemo(
-    () => (chart ? computeTransits(new Date(), settings, chart.ascendantSignIndex) : null),
-    [settings, chart]
+    () => timingChart ? computeTransits(new Date(transitMinute), settings, timingChart.ascendantSignIndex) : null,
+    [settings, timingChart, transitMinute]
   );
-
   const todaySchedule = useMemo(
-    () => (chart ? computeDayCosmicSchedule(todayYmd, chart, settings, scheduleGoal) : null),
-    [todayYmd, chart, settings, scheduleGoal]
+    () => timingChart ? computeDayCosmicSchedule(todayYmd, timingChart, settings, scheduleGoal) : null,
+    [todayYmd, timingChart, settings, scheduleGoal]
   );
+  const yearPlan = useYearPlan(timingChart, plannerYear);
 
-  const yearPlan = useMemo(
-    () => (chart ? computeYearAutoPlan(plannerYear, chart, settings) : null),
-    [plannerYear, chart, settings]
-  );
+  useEffect(() => {
+    if (setupStep === null || !chart) return;
+    if (setupStep === 2) {
+      const week = computeWeeklyCosmicPlan(todayYmd, chart, settings);
+      setTasks(previous => previous.length ? previous : week.suggestedWeeklyTodos.map((task, index) => ({
+        id: `week-${chart.profile.id}-${index}`, title: task.title, dateYmd: task.dateYmd,
+        category: task.category, timeWindow: task.timeWindow, notes: task.why, done: false, source: 'First week',
+      })));
+    }
+    if (setupStep === 3 && !yearPlan) return;
+    const timer = window.setTimeout(() => setSetupStep(setupStep < 3 ? setupStep + 1 : null), 560);
+    return () => window.clearTimeout(timer);
+  }, [setupStep, chart, todayYmd, settings, yearPlan]);
 
   const wealthReport = useMemo(
     () => (chart && yearPlan ? computeWealthDirection(chart, yearPlan) : null),
     [chart, yearPlan]
   );
 
-  const baseRemedyHabits = useMemo(() => (chart ? computeRemedyHabits(chart) : []), [chart]);
+  const habitChart = setupStep !== null && setupStep < 2 ? null : chart;
+  const baseRemedyHabits = useMemo(() => habitChart ? computeRemedyHabits(habitChart) : [], [habitChart]);
   const allHabits = useMemo(
     () => [...baseRemedyHabits, ...customHabits],
     [baseRemedyHabits, customHabits]
@@ -347,12 +269,16 @@ export default function App() {
 
   const todayWellness = wellnessMap[todayYmd] || createEmptyWellness(todayYmd);
 
-  const activeDivChart = chart ? chart.divisionalCharts[divisionalCode] : null;
+  const activeDivChart = chart?.divisionalCharts[chartMode === 'simple' ? 'D1' : divisionalCode] ?? null;
   const activeDivMeta = DIVISIONAL_METADATA.find((d) => d.code === divisionalCode)!;
   const selectedPlanet = chart
     ? chart.planets.find((p) => p.id === selectedPlanetId) || chart.planets[0]
     : null;
 
+  const placement = activeDivChart?.placements.find(p => p.id === selectedPlanet?.id);
+  const placementRuler = placement && activeDivChart?.placements.find(p => p.id === RASHIS[placement.signIndex].lord);
+  const selectedStrength = chart?.shadbala.find(p => p.planet === selectedPlanetId);
+  const selectedYogas = chart?.yogas.filter(y => y.present && y.strength !== 'Cancelled' && selectedPlanetId && y.involvedPlanets.includes(selectedPlanetId));
   const sun = chart ? chart.planets.find((p) => p.id === 'Sun')! : null;
   const moon = chart ? chart.planets.find((p) => p.id === 'Moon')! : null;
   const ascSign = chart ? RASHIS[chart.ascendantSignIndex] : null;
@@ -362,8 +288,17 @@ export default function App() {
   const greeting = getTimeGreeting();
 
   // Handlers
+  const selectProfile = (profile: BirthProfile) => {
+    const localDate = planningClock(profile).localDate(new Date());
+    setActiveProfileId(profile.id);
+    setPlannerYear(Number(localDate.slice(0, 4)));
+    setSelectedDate(localDate);
+    setPlannerMode('todos');
+    setToast(null);
+  };
+
   const handleSelectProfileAndEnter = (profileId: string) => {
-    setActiveProfileId(profileId);
+    selectProfile(profiles.find(p => p.id === profileId)!);
     setHasEnteredWorkspace(true);
     setPrimaryTab('today');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -371,21 +306,22 @@ export default function App() {
 
   const handleSaveProfile = (profile: BirthProfile) => {
     setProfiles((prev) => [profile, ...prev]);
-    setActiveProfileId(profile.id);
+    selectProfile(profile);
+    setSetupStep(0);
     setHasEnteredWorkspace(true);
     setPrimaryTab('today');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    pushToast(`Welcome, ${profile.name}`);
   };
 
   const handleDeleteProfile = (id: string) => {
     const next = profiles.filter((p) => p.id !== id);
     setProfiles(next);
+    removePlanner(id);
     if (next.length === 0) {
       setActiveProfileId('');
       setHasEnteredWorkspace(false);
     } else if (activeProfileId === id) {
-      setActiveProfileId(next[0].id);
+      selectProfile(next[0]);
     }
   };
 
@@ -497,16 +433,16 @@ export default function App() {
   const handleAutoPopulateYear = (plan: YearAutoPlan): number => {
     const newItems: PlannerTask[] = [];
     for (const mo of plan.months) {
-      if (!mo.isGoldenMonth && !plan.wealthPeakMonths.includes(mo.monthIndex)) continue;
-      const topSuggested = mo.suggestedTasks[0];
+      const topSuggested = mo.suggestedTasks.find(task => task.dateYmd >= todayYmd);
       if (!topSuggested) continue;
-      const already = tasks.some((tk) => tk.title === topSuggested.title);
+      const already = tasks.some((tk) => tk.title === topSuggested.title && tk.dateYmd === topSuggested.dateYmd);
       if (already) continue;
       newItems.push({
         id: `auto-${plan.year}-${mo.monthIndex}-${Date.now()}`,
         title: topSuggested.title,
-        dateYmd: `${plan.year}-${String(mo.monthIndex + 1).padStart(2, '0')}-05`,
-        timeWindow: `${mo.shortName} ${plan.year} Golden Month`,
+        dateYmd: topSuggested.dateYmd,
+        timeWindow: 'Flexible',
+        notes: topSuggested.why,
         category: topSuggested.category,
         done: false,
         source: `${plan.year} Auto-Plan`,
@@ -514,7 +450,7 @@ export default function App() {
     }
     if (newItems.length > 0) {
       setTasks((prev) => [...newItems, ...prev]);
-      pushToast(`Auto-planned ${newItems.length} ${plan.year} Golden Month moves`);
+      pushToast(`Auto-planned ${newItems.length} ${plan.year} plans`);
     }
     return newItems.length;
   };
@@ -557,12 +493,17 @@ export default function App() {
   const universeSubTabs: Array<{ id: UniverseSubTab; label: string }> = [
     { id: 'sky', label: 'Sky & 3D' },
     { id: 'charts', label: 'Birth Chart' },
+    { id: 'swot', label: 'SWOT' },
     { id: 'dashas', label: 'Life Chapters' },
     { id: 'panchang', label: 'Almanac' },
     { id: 'strengths', label: 'Strengths & Yogas' },
     { id: 'matching', label: 'Match' },
     { id: 'settings', label: 'Preferences' },
   ];
+
+  if (hasEnteredWorkspace && activeProfile && (setupStep !== null || !yearPlan)) {
+    return <ProfileProgress name={firstName} step={setupStep} />;
+  }
 
   // First Page: Calm Profile Picker / Creator (no confusing reference profiles)
   if (
@@ -575,6 +516,8 @@ export default function App() {
     !wealthReport ||
     !activeDivChart ||
     !selectedPlanet ||
+    !placement ||
+    !placementRuler ||
     !sun ||
     !moon ||
     !ascSign
@@ -609,7 +552,7 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             role="status"
-            className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-full glass-strong text-xs font-medium text-[#241F1C] dark:text-[#F5F0EA] flex items-center gap-2 shadow-xl"
+            className="fixed bottom-20 md:bottom-5 right-4 max-w-[calc(100vw-2rem)] z-50 px-4 py-2.5 rounded-full glass-strong text-xs font-medium text-[#241F1C] dark:text-[#F5F0EA] flex items-center gap-2 shadow-xl"
           >
             <CheckCircle2 className="w-4 h-4 text-[#356649] dark:text-[#8ECBA4]" />
             <span>{toast}</span>
@@ -619,7 +562,7 @@ export default function App() {
 
       {/* Strict 3-Zone Frosted Glass Top Bar Contract */}
       <header className="sticky top-0 z-40 glass-strong border-b border-[var(--glass-border)]">
-        <div className="max-w-[1220px] mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4 sm:gap-8">
+        <div className="max-w-[1220px] mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 lg:gap-8">
           {/* Zone 1: Single-line Orbiting Brand Wordmark with softer OS */}
           <button
             type="button"
@@ -633,7 +576,7 @@ export default function App() {
           {/* Zone 2: 5 Single-line Nav Links */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-7 text-sm font-medium"
+            className="hidden md:flex items-center gap-4 lg:gap-7 text-sm font-medium"
           >
             {navItems.map((item) => {
               const active = primaryTab === item.id;
@@ -641,7 +584,7 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setPrimaryTab(item.id)}
+                  onClick={() => { setPlannerMode('todos'); setPrimaryTab(item.id); window.scrollTo(0, 0); }}
                   className={`relative py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
                       ? 'text-[#3D3160] dark:text-[#E4B872] font-semibold'
@@ -661,65 +604,27 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: 1 Primary Action + Mobile Menu Trigger */}
+          {/* Zone 3: Add profile */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-full bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               Add Person
             </button>
-            <button
-              type="button"
-              aria-label="Toggle mobile menu"
-              onClick={() => setMobileNavOpen((v) => !v)}
-              className="md:hidden p-2 rounded-full glass-subtle text-[#241F1C] dark:text-[#F5F0EA] cursor-pointer"
-            >
-              {mobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-            </button>
           </div>
         </div>
-
-        {/* Mobile Drawer */}
-        <AnimatePresence>
-          {mobileNavOpen && (
-            <motion.nav
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              className="md:hidden px-5 pb-4 pt-1 flex flex-wrap gap-2 border-t border-[var(--border-hairline)]"
-            >
-              {navItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setPrimaryTab(item.id);
-                    setMobileNavOpen(false);
-                  }}
-                  className={`px-3.5 py-2 rounded-full text-xs font-medium cursor-pointer ${
-                    primaryTab === item.id
-                      ? 'bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C]'
-                      : 'glass-subtle text-[#534941] dark:text-[#CFC6BC]'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </motion.nav>
-          )}
-        </AnimatePresence>
       </header>
 
       {/* Cozy Workspace Context Strip */}
       <div className="border-b border-[var(--border-hairline)] bg-white/30 dark:bg-black/15 backdrop-blur-md">
-        <div className="max-w-[1220px] mx-auto px-5 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="max-w-[1220px] mx-auto px-3 sm:px-6 py-2 flex sm:flex-wrap items-center justify-between gap-1.5 sm:gap-3 text-xs">
           <div className="flex items-center gap-2.5 min-w-0">
             <span
               aria-hidden="true"
-              className={`w-7 h-7 rounded-full inline-flex items-center justify-center text-[11px] font-semibold shrink-0 ${AVATAR_TONES[0]}`}
+              className={`w-7 h-7 rounded-full hidden min-[380px]:inline-flex items-center justify-center text-[11px] font-semibold shrink-0 ${AVATAR_TONES[0]}`}
             >
               {getInitials(activeProfile.name)}
             </span>
@@ -727,8 +632,8 @@ export default function App() {
             <select
               aria-label="Select active birth chart"
               value={activeProfile.id}
-              onChange={(e) => setActiveProfileId(e.target.value)}
-              className="px-3 py-1 rounded-full glass-subtle text-xs font-medium text-[#241F1C] dark:text-[#F5F0EA] focus:outline-none cursor-pointer max-w-[200px] sm:max-w-[260px]"
+              onChange={(e) => selectProfile(profiles.find(p => p.id === e.target.value)!)}
+              className="px-3 py-1 rounded-full glass-subtle text-xs font-medium text-[#241F1C] dark:text-[#F5F0EA] focus:outline-none cursor-pointer min-w-0 max-w-[135px] sm:max-w-[220px]"
             >
               {profiles.map((p) => (
                 <option key={p.id} value={p.id} className="text-[#241F1C] bg-[#F5F0E9]">
@@ -762,7 +667,7 @@ export default function App() {
               aria-label="Language"
               value={language}
               onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-              className="px-2.5 py-1 rounded-full glass-subtle text-[#534941] dark:text-[#CFC6BC] focus:outline-none cursor-pointer"
+              className="px-1 sm:px-2.5 py-1 rounded-full glass-subtle text-[#534941] dark:text-[#CFC6BC] focus:outline-none cursor-pointer"
             >
               <option value="en" className="text-[#241F1C]">EN</option>
               <option value="hi" className="text-[#241F1C]">HI</option>
@@ -781,7 +686,7 @@ export default function App() {
       </div>
 
       {/* Main Content Area (extra bottom padding on mobile for fixed thumb tab bar) */}
-      <main className="flex-1 w-full max-w-[1220px] mx-auto px-4 sm:px-6 py-6 sm:py-9 pb-24 md:pb-10">
+      <main key={activeProfile.id} className="flex-1 min-w-0 w-full max-w-[1220px] mx-auto px-4 sm:px-6 py-4 sm:py-9 pb-24 md:pb-10">
         {primaryTab === 'today' && (
           <TodaySanctuaryView
             firstName={firstName}
@@ -797,21 +702,22 @@ export default function App() {
             onToggleHabit={handleToggleHabit}
             onAddCustomHabit={handleAddCustomHabit}
             onDeleteCustomHabit={handleDeleteCustomHabit}
-            onAddTask={(title, category, timeWindow, source) =>
-              handleAddTask(title, category, timeWindow, todayYmd, source)
+            onAddTask={(title, category, timeWindow, source, date) =>
+              handleAddTask(title, category, timeWindow, date ?? todayYmd, source)
             }
             onToggleTask={handleToggleTask}
             onDeleteTask={handleDeleteTask}
             onAddExecutionGoal={handleAddExecutionGoal}
             onToggleExecutionGoal={handleToggleExecutionGoal}
             onDeleteExecutionGoal={handleDeleteExecutionGoal}
-            onNavigate={(tab) => setPrimaryTab(tab)}
+            onNavigate={(tab) => { setPlannerMode('todos'); setPrimaryTab(tab); window.scrollTo(0, 0); }}
             onOpenMyCharts={openMyCharts}
           />
         )}
 
         {primaryTab === 'planner' && (
           <PlannerHubView
+            initialMode={plannerMode}
             chart={chart}
             settings={settings}
             todayYmd={todayYmd}
@@ -828,7 +734,7 @@ export default function App() {
             onClearCompleted={handleClearCompletedTasks}
             onMoveOverdueToToday={handleMoveOverdueToToday}
             onAutoPopulateYear={handleAutoPopulateYear}
-            onOpenTiming={() => setPrimaryTab('timing')}
+            onOpenTiming={(date) => { setSelectedDate(date); setPrimaryTab('timing'); window.scrollTo(0, 0); }}
           />
         )}
 
@@ -849,12 +755,12 @@ export default function App() {
         {primaryTab === 'wealth' && (
           <WealthDirectionView
             wealth={wealthReport}
-            year={plannerYear}
+            year={yearPlan.year}
             todayYmd={todayYmd}
             onAddTask={(title, category, timeWindow, dateYmd, source) =>
               handleAddTask(title, category, timeWindow, dateYmd, source)
             }
-            onOpenYearPlanner={() => setPrimaryTab('planner')}
+            onOpenYearPlanner={() => { setPlannerMode('year'); setPrimaryTab('planner'); window.scrollTo(0, 0); }}
             onOpenMyCharts={openMyCharts}
           />
         )}
@@ -865,20 +771,20 @@ export default function App() {
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
               <div>
                 <p className="text-xs font-medium text-[#A66C27] dark:text-[#E4B872]">
-                  My Universe · Full Vedic Observatory & Saved Charts
+                  My Universe
                 </p>
                 <h1 className="text-2xl sm:text-3xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
                   {activeProfile.name}
                 </h1>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-full glass-subtle">
+              <div className="flex flex-wrap items-center gap-1 p-1 rounded-2xl sm:rounded-3xl glass-subtle w-full lg:w-auto">
                 {universeSubTabs.map((st) => (
                   <button
                     key={st.id}
                     type="button"
                     onClick={() => setUniverseTab(st.id)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                    className={`px-2 sm:px-3 py-2 rounded-full text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
                       universeTab === st.id
                         ? 'bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C]'
                         : 'text-[#534941] dark:text-[#CFC6BC] hover:opacity-80'
@@ -890,6 +796,7 @@ export default function App() {
               </div>
             </div>
 
+            {universeTab === 'swot' && <SwotView chart={chart} today={todayYmd} tasks={tasks} onAdd={handleAddTask} />}
             {universeTab === 'sky' && (
               <div className="space-y-8">
                 {/* Observatory Hero Plate + Big Three */}
@@ -1053,7 +960,7 @@ export default function App() {
                         >
                           <button
                             type="button"
-                            onClick={() => setActiveProfileId(p.id)}
+                            onClick={() => selectProfile(p)}
                             className="flex items-center gap-3 text-left min-w-0 flex-1 cursor-pointer"
                           >
                             <span
@@ -1095,12 +1002,12 @@ export default function App() {
                   <div>
                     <h2 className="text-2xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
                       {chartMode === 'simple'
-                        ? 'Your Birth Chart, Simply Explained'
+                        ? 'Your birth chart'
                         : `${activeDivMeta.code} — ${activeDivMeta.name} (${activeDivMeta.sanskrit})`}
                     </h2>
                     <p className="text-xs text-[#786D63] dark:text-[#9E938A]">
                       {chartMode === 'simple'
-                        ? 'Tap any planet inside your chart to read its plain-English story.'
+                        ? 'Select a planet to highlight its aspects and compare transits.'
                         : activeDivMeta.purpose}
                     </p>
                   </div>
@@ -1148,8 +1055,10 @@ export default function App() {
                       ))}
                     </div>
 
+                    <div className="flex items-center gap-2">
                     <button
                       type="button"
+                      aria-pressed={showAspects}
                       onClick={() => setShowAspects((a) => !a)}
                       className={`px-3 py-1.5 rounded-full text-xs cursor-pointer ${
                         showAspects ? 'cozy-tone-honey text-[#8C5618] dark:text-[#E4B872] font-medium' : 'glass-subtle text-[#534941] dark:text-[#CFC6BC]'
@@ -1160,6 +1069,7 @@ export default function App() {
 
                     <button
                       type="button"
+                      aria-pressed={showTransits}
                       onClick={() => setShowTransits((tr) => !tr)}
                       className={`px-3 py-1.5 rounded-full text-xs cursor-pointer ${
                         showTransits ? 'cozy-tone-sage text-[#2E5D40] dark:text-[#9ED5B2] font-medium' : 'glass-subtle text-[#534941] dark:text-[#CFC6BC]'
@@ -1167,6 +1077,7 @@ export default function App() {
                     >
                       Transits {showTransits ? 'On' : 'Off'}
                     </button>
+                    </div>
                   </div>
                 </div>
 
@@ -1192,7 +1103,7 @@ export default function App() {
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                   <div className="lg:col-span-7">
                     <InteractiveChartSvg
-                      chart={chartMode === 'simple' ? chart.divisionalCharts.D1 : activeDivChart}
+                      chart={activeDivChart}
                       style={chartStyle}
                       natalPlanets={chart.planets}
                       transitPlanets={liveTransits.planets}
@@ -1204,38 +1115,43 @@ export default function App() {
                   </div>
 
                   <div className="lg:col-span-5 space-y-4">
-                    <SpotlightCard tone="honey" className="p-6 space-y-4">
-                      <div className="flex items-center gap-4">
+                    <SpotlightCard tone="honey" className="p-4 sm:p-6">
+                      <div className="flex items-center gap-3 mb-4">
                         <PlanetEmblem planetId={selectedPlanet.id} size={58} animated />
                         <div>
                           <p className="text-xs font-medium text-[#8C5618] dark:text-[#E4B872]">
                             {PLANET_COZY[selectedPlanet.id]?.role || 'Planetary Energy'}
                           </p>
                           <h3 className="text-2xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
-                            {selectedPlanet.name} in {selectedPlanet.signName}
+                            {selectedPlanet.name} in {placement.signName}
                           </h3>
                           <p className="text-xs font-mono text-[#786D63] dark:text-[#CFC6BC]">
-                            House {selectedPlanet.houseNumber} · {formatDms(selectedPlanet.degreeInSign)} · {selectedPlanet.dignity}
+                            {activeDivChart.code} · House {placement.houseNumber}
+                            {activeDivChart.code === 'D1' && ` · ${formatDms(selectedPlanet.degreeInSign)} · ${selectedPlanet.dignity}`}
                           </p>
                         </div>
                       </div>
-                      <div className="space-y-2 text-sm text-[#534941] dark:text-[#CFC6BC] border-t border-[var(--border-hairline)] pt-3">
-                        <p>
-                          <strong className="text-[#241F1C] dark:text-[#F5F0EA]">Sign vibe:</strong>{' '}
-                          {SIGN_VIBES[selectedPlanet.signIndex]?.tagline} — {SIGN_VIBES[selectedPlanet.signIndex]?.gift}
-                        </p>
-                        <p>
-                          <strong className="text-[#241F1C] dark:text-[#F5F0EA]">
-                            House {selectedPlanet.houseNumber} ({HOUSE_PLAIN[selectedPlanet.houseNumber]?.title}):
-                          </strong>{' '}
-                          {HOUSE_PLAIN[selectedPlanet.houseNumber]?.theme}
-                        </p>
+                      <div className="space-y-2 astro-copy border-t border-[var(--border-hairline)] pt-3 mb-3">
+                        <p><strong>{SIGN_VIBES[placement.signIndex]?.tagline}</strong> · {SIGN_VIBES[placement.signIndex]?.gift}</p>
+                        <p><strong>H{placement.houseNumber} · {HOUSE_PLAIN[placement.houseNumber]?.title}</strong> · {HOUSE_PLAIN[placement.houseNumber]?.theme}</p>
+                        <p>{placementRuler.id === selectedPlanet.id
+                          ? `${selectedPlanet.id} rules its own sign here.`
+                          : `${placement.signName} is ruled by ${placementRuler.id}, placed in ${placementRuler.signName} (H${placementRuler.houseNumber}). This links the placement with ${HOUSE_PLAIN[placementRuler.houseNumber]?.theme.toLowerCase()}.`}</p>
+                        <div className="astro-meta pt-2 border-t border-[var(--border-hairline)] space-y-1">
+                          <p><strong>Natal D1</strong> · {selectedPlanet.nakshatra.name}, pada {selectedPlanet.nakshatra.pada} · ruled by {selectedPlanet.nakshatra.lord}{selectedPlanet.isCombust && ' · combust'}</p>
+                          {selectedStrength && <p>Shadbala · {selectedStrength.rupas.toFixed(2)} of {selectedStrength.requiredRupas.toFixed(2)} required rupas · {selectedStrength.status}</p>}
+                          {todaySchedule.reading.period.lords.includes(selectedPlanet.id) && <p>Active in today’s period · {todaySchedule.reading.period.label}</p>}
+                          {!!selectedYogas?.length && <details>
+                            <summary>Related yogas ({selectedYogas.length})</summary>
+                            <ul className="space-y-2 mt-2">{selectedYogas.map(y => <li key={y.id}><strong>{y.name}</strong> · {y.conditionsMet[0] || y.explanation}</li>)}</ul>
+                          </details>}
+                        </div>
                       </div>
                       {chartMode === 'pro' && (
                         <div className="grid grid-cols-2 gap-3 text-xs font-mono border-t border-[var(--border-hairline)] pt-3 text-[#534941] dark:text-[#CFC6BC]">
                           <div>
-                            <span className="block text-[10px] text-[#786D63]">Nakshatra / Pada</span>
-                            {selectedPlanet.nakshatra.name} (P{selectedPlanet.nakshatra.pada})
+                            <span className="block text-[10px] text-[#786D63]">D1 longitude</span>
+                            {formatDms(selectedPlanet.siderealLongitude)}
                           </div>
                           <div>
                             <span className="block text-[10px] text-[#786D63]">Motion / Speed</span>
@@ -1257,7 +1173,7 @@ export default function App() {
                       <h3 className="text-base font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
                         Explore another planet
                       </h3>
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="mt-3 flex flex-wrap gap-1.5">
                         {chart.planets
                           .filter((p) => !['Uranus', 'Neptune', 'Pluto'].includes(p.id))
                           .map((p) => (
@@ -1358,8 +1274,8 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => {
+                  setPlannerMode('todos');
                   setPrimaryTab(item.id);
-                  setMobileNavOpen(false);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors cursor-pointer ${

@@ -1,13 +1,13 @@
+import { PlanButton } from './PlanButton';
+import { RASHIS } from '../astro/constants';
+import type { ChartReading } from '../astro/chartGuidance';
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  AlertTriangle,
-  CalendarCheck2,
+  ChevronLeft, ChevronRight, ChevronDown, Sparkles,
   Check,
   Clock,
-  Moon,
   Pencil,
-  Plus,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -47,11 +47,11 @@ interface PlannerHubViewProps {
   onClearCompleted: () => void;
   onMoveOverdueToToday: () => void;
   onAutoPopulateYear: (plan: YearAutoPlan) => number;
-  onOpenTiming: () => void;
+  onOpenTiming: (date: string) => void;
   initialMode?: PlannerMode;
 }
 
-const YEAR_OPTIONS = [2025, 2026, 2027, 2028, 2029, 2030];
+
 
 export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
   chart,
@@ -73,7 +73,7 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
 }) => {
   const [mode, setMode] = useState<PlannerMode>(initialMode);
   const [selectedMonth, setSelectedMonth] = useState<number>(
-    yearPlan.wealthPeakMonths[0] ?? 0
+    Number(todayYmd.slice(5, 7)) - 1
   );
   const [autoMsg, setAutoMsg] = useState<string | null>(null);
 
@@ -84,18 +84,14 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDate, setEditDate] = useState(todayYmd);
-  const [newTitle, setNewTitle] = useState('');
-  const [newDate, setNewDate] = useState(todayYmd);
-  const [newCat, setNewCat] = useState<PlannerTask['category']>('career');
-
-  // Weekly click-to-filter state
-  const [selectedWeekDay, setSelectedWeekDay] = useState<string>(todayYmd);
-  const [weekDayQuickTitle, setWeekDayQuickTitle] = useState('');
-
-  const weeklyPlan = useMemo(
-    () => computeWeeklyCosmicPlan(todayYmd, chart, settings),
-    [todayYmd, chart, settings]
-  );
+  const [weekStart, setWeekStart] = useState(todayYmd);
+  const [selectedWeekDay, setSelectedWeekDay] = useState(todayYmd);
+  const weeklyPlan = useMemo(() => computeWeeklyCosmicPlan(weekStart, chart, settings), [weekStart, chart, settings]);
+  const moveWeek = (delta: number) => {
+    const next = delta === 0 ? todayYmd : new Date(Date.parse(weekStart) + delta * 86400000).toISOString().slice(0,10);
+    setWeekStart(next);
+    setSelectedWeekDay(next);
+  };
 
   const activeMonth: MonthPlan = yearPlan.months[selectedMonth] || yearPlan.months[0];
 
@@ -136,28 +132,12 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
     setEditingId(null);
   };
 
-  const handleQuickAdd = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = newTitle.trim();
-    if (!clean) return;
-    onAddTask(clean, newCat, newDate === todayYmd ? 'Today Focus' : 'Planned Slot', newDate, 'Planner');
-    setNewTitle('');
-  };
-
-  const handleWeekDayAdd = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = weekDayQuickTitle.trim();
-    if (!clean) return;
-    onAddTask(clean, 'career', 'Weekly Slot', selectedWeekDay, 'Weekly Plan');
-    setWeekDayQuickTitle('');
-  };
-
   const handleAutoPlanClick = () => {
     const added = onAutoPopulateYear(yearPlan);
     setAutoMsg(
       added > 0
         ? `Added ${added} aligned ${year} tasks to your All To-Dos board.`
-        : `Your ${year} Golden Month tasks are already in All To-Dos.`
+        : `No new dates to schedule in ${year}.`
     );
     window.setTimeout(() => setAutoMsg(null), 5000);
   };
@@ -166,16 +146,31 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
   const openCount = tasks.length - doneCount;
   const overdueCount = tasks.filter((t) => !t.done && t.dateYmd < todayYmd).length;
   const completionPct = tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
-  const selectedWeekDayInfo =
+  const day =
     weeklyPlan.days.find((d) => d.dateYmd === selectedWeekDay) || weeklyPlan.days[0];
   const selectedWeekDayTasks = sortedTasks.filter((t) => t.dateYmd === selectedWeekDay);
 
-  const modes: Array<{ id: PlannerMode; label: string }> = [
-    { id: 'todos', label: `All To-Dos (${openCount})` },
-    { id: 'weekly', label: 'Weekly' },
-    { id: 'monthly', label: 'Monthly' },
-    { id: 'year', label: `${year} Blueprint` },
-  ];
+  const modes = [
+    {id: 'todos', label: 'To-dos'}, {id: 'weekly', label: 'Weekly'},
+    {id: 'monthly', label: 'Monthly'}, {id: 'year', label: 'Yearly'},
+  ] as const;
+  const monthStart = year + '-' + String(selectedMonth + 1).padStart(2, '0');
+  const monthDefault = todayYmd.startsWith(monthStart) ? todayYmd : monthStart + '-01';
+  const openMonth = (index: number) => { setSelectedMonth(index); setMode('monthly'); window.scrollTo(0,0); };
+  const suggestion = (task: MonthPlan['suggestedTasks'][number] & { timeWindow?: string }, source: string) => {
+    const exists = tasks.some(t => t.title === task.title && t.dateYmd === task.dateYmd);
+    return (
+      <div key={task.dateYmd} className="flex gap-2 justify-between items-start border-t border-[var(--border-hairline)] pt-3">
+        <div className="space-y-1">
+          <p className="astro-kicker">{task.dateYmd} · {task.category}</p>
+          <p className="text-sm font-semibold">{task.title}</p>
+          <p className="astro-meta">{task.why}</p>
+          {task.timeWindow && <p className="astro-meta">{task.timeWindow}</p>}
+        </div>
+        <button disabled={exists} className="astro-small" onClick={() => onAddTask(task.title, task.category, task.timeWindow || 'Flexible', task.dateYmd, source)}>{exists ? 'Planned' : '+ Plan'}</button>
+      </div>
+    );
+  };
 
   return (
     <motion.div
@@ -183,94 +178,45 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
-      className="space-y-7"
+      className="space-y-4 text-[var(--text-primary)]"
     >
-      {/* Clean Header + Mode Segmented Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
-        <div className="space-y-1">
-          <p className="text-xs font-medium text-[#A66C27] dark:text-[#E4B872]">
-            Planner · To-Dos, Weekly Rhythm & Honest Warnings
-          </p>
-          <h1 className="text-3xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
-            Every Plan in One Calm Space
-          </h1>
-          <p className="text-sm text-[#534941] dark:text-[#CFC6BC] max-w-2xl">
-            See every to-do alongside what each week and month supports — and what to keep distance from.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 shrink-0">
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 rounded-full glass-subtle">
-            {modes.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMode(m.id)}
-                className={`min-h-[36px] px-3 rounded-full text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
-                  mode === m.id
-                    ? 'bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] font-semibold'
-                    : 'text-[#534941] dark:text-[#CFC6BC] hover:opacity-85'
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
+      <header className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-display font-semibold">Cosmic planner</h1>
+            <p className="astro-meta">{RASHIS[chart.ascendantSignIndex].name} rising · {chart.planets.find(p => p.id === 'Moon')?.signName} Moon</p>
           </div>
-          <button
-            type="button"
-            onClick={onOpenTiming}
-            className="min-h-[38px] px-3.5 rounded-full glass-panel text-xs font-medium text-[#241F1C] dark:text-[#F5F0EA] cursor-pointer hover:opacity-85 whitespace-nowrap shrink-0"
-          >
-            Hourly Timing →
-          </button>
+          <PlanButton date={mode === 'weekly' ? selectedWeekDay : mode === 'monthly' ? monthDefault : todayYmd}
+            onSave={(title, category, date) => {
+              onAddTask(title, category, 'Flexible', date, 'Planner');
+              if (mode === 'todos') { setSearchQuery(''); setTodoScope('all'); setTodoCategory('all'); }
+              if (mode === 'weekly' && weeklyPlan.days.some(d => d.dateYmd === date)) setSelectedWeekDay(date);
+            }} />
         </div>
-      </div>
+        <div className="flex flex-wrap justify-between items-center gap-2">
+          <nav aria-label="Planner views" className="astro-segments grid grid-cols-4 w-full sm:max-w-md">
+            {modes.map(m => (
+              <button key={m.id} type="button" onClick={() => setMode(m.id)} aria-pressed={mode === m.id}>{m.label}</button>
+            ))}
+          </nav>
+          <button className="hidden sm:inline-flex astro-meta items-center gap-1" onClick={() => onOpenTiming(todayYmd)}><Clock size={15}/> Hourly timing</button>
+        </div>
+        {mode !== 'todos' && (
+          <details className="astro-meta">
+            <summary>How this reading works · {chart.profile.timezoneId}</summary>
+            <p className="mt-2">We compare the sky at local noon with your D1 whole-sign houses, natal Moon, house rulers, strength ratios and Vimshottari periods. Each score blends these factors with transiting planets and the Ashtakavarga points in their signs. Month scores average all dates. Times use your birthplace. Changes are dated by the first noon that shows them.</p>
+            <p className="mt-1">Scores are interpretive planning guides on a 1–5 scale. They do not measure the probability of an event.</p>
+          </details>
+        )}
+        {chart.profile.unknownBirthTime && <p className="astro-meta">Birth time is unknown. Houses and dasha timing use a noon estimate.</p>}
+      </header>
 
-      {/* 1. ALL TO-DOS BOARD */}
       {mode === 'todos' && (
-        <div className="space-y-5">
-          {/* Quick-Add To-Do Card */}
-          <SpotlightCard tone="default" className="p-5 sm:p-6">
-            <form onSubmit={handleQuickAdd} className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-              <input
-                type="text"
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Add a clear next action…"
-                className="md:col-span-6 min-h-[44px] px-4 rounded-2xl glass-subtle text-sm text-[#241F1C] dark:text-[#F5F0EA] placeholder:text-[#786D63] focus:outline-none focus:ring-2 focus:ring-[#3D3160]/30"
-              />
-              <input
-                type="date"
-                value={newDate}
-                onChange={(e) => e.target.value && setNewDate(e.target.value)}
-                aria-label="Task due date"
-                className="md:col-span-2 min-h-[44px] px-3 rounded-2xl glass-subtle text-xs font-mono text-[#241F1C] dark:text-[#F5F0EA] cursor-pointer focus:outline-none"
-              />
-              <select
-                value={newCat}
-                onChange={(e) => setNewCat(e.target.value as PlannerTask['category'])}
-                aria-label="Task category"
-                className="md:col-span-2 min-h-[44px] px-3 rounded-2xl glass-subtle text-xs text-[#241F1C] dark:text-[#F5F0EA] cursor-pointer focus:outline-none"
-              >
-                <option value="career">Career</option>
-                <option value="money">Money</option>
-                <option value="health">Body</option>
-                <option value="remedy">Ritual</option>
-                <option value="personal">Personal</option>
-              </select>
-              <button
-                type="submit"
-                className="md:col-span-2 min-h-[44px] px-4 rounded-full bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] text-xs font-semibold cursor-pointer hover:opacity-90 whitespace-nowrap"
-              >
-                + Add Plan
-              </button>
-            </form>
-          </SpotlightCard>
-
+        <div className="space-y-3">
           {/* Progress & Summary Bar */}
           <SpotlightCard tone="sage" className="p-4 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-4 text-xs font-mono">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-[#241F1C] dark:text-[#F5F0EA] font-semibold">
                   {openCount} Open
                 </span>
@@ -303,7 +249,7 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
                 )}
               </div>
             </div>
-            <div className="h-2 rounded-full bg-black/6 dark:bg-white/10 overflow-hidden">
+            <div className="mt-2 h-2 rounded-full bg-black/6 dark:bg-white/10 overflow-hidden">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#A66C27] via-[#7A62B8] to-[#2F7C67] transition-all duration-300"
                 style={{ width: `${completionPct}%` }}
@@ -319,51 +265,24 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search plans by title, category, or source…"
+                placeholder="Search plans"
                 aria-label="Search plans"
                 className="w-full min-h-[42px] pl-10 pr-4 rounded-full glass-subtle text-sm text-[#241F1C] dark:text-[#F5F0EA] placeholder:text-[#786D63] focus:outline-none focus:ring-2 focus:ring-[#3D3160]/30"
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1 p-1 rounded-full glass-subtle text-xs">
-                {(['all', 'today', 'upcoming', 'overdue', 'done'] as const).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setTodoScope(s)}
-                    className={`min-h-[34px] px-3 rounded-full capitalize cursor-pointer ${
-                      todoScope === s
-                        ? 'bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] font-medium'
-                        : 'text-[#534941] dark:text-[#CFC6BC]'
-                    }`}
-                  >
-                    {s === 'overdue' && overdueCount > 0 ? `overdue (${overdueCount})` : s}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                {(['all', 'money', 'career', 'health', 'remedy', 'personal'] as const).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setTodoCategory(c)}
-                    className={`min-h-[32px] px-3 rounded-full capitalize cursor-pointer ${
-                      todoCategory === c
-                        ? 'cozy-tone-honey font-medium text-[#8C5618] dark:text-[#E4B872]'
-                        : 'glass-subtle text-[#786D63] dark:text-[#B9AFA6]'
-                    }`}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
+            <div className="flex gap-2">
+              <select className="astro-small capitalize" aria-label="Filter by status" value={todoScope} onChange={e => setTodoScope(e.target.value as typeof todoScope)}>
+                {['all','today','upcoming','overdue','done'].map(scope => <option value={scope} key={scope}>{scope === 'all' ? 'All dates' : scope}</option>)}
+              </select>
+              <select className="astro-small capitalize" aria-label="Filter by category" value={todoCategory} onChange={e => setTodoCategory(e.target.value as typeof todoCategory)}>
+                {['all','money','career','health','remedy','personal'].map(c => <option value={c} key={c}>{c === 'all' ? 'All categories' : c}</option>)}
+              </select>
             </div>
           </div>
 
           {/* Unified Task List with Inline Edit & Reschedule */}
-          <SpotlightCard className="p-5 sm:p-6">
+          <SpotlightCard className="px-3 py-1 sm:px-5 sm:py-2">
             {filteredTodos.length === 0 ? (
               <div className="py-10 text-center space-y-3">
                 <p className="text-sm text-[#786D63] dark:text-[#9E938A]">
@@ -405,7 +324,7 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
                             value={editTitle}
                             onChange={(e) => setEditTitle(e.target.value)}
                             aria-label="Edit task title"
-                            className="flex-1 min-h-[38px] px-3 rounded-xl glass-subtle text-sm text-[#241F1C] dark:text-[#F5F0EA] focus:outline-none focus:ring-2 focus:ring-[#3D3160]/30"
+                            className="flex-1 min-w-0 min-h-[38px] px-3 rounded-xl glass-subtle text-sm text-[#241F1C] dark:text-[#F5F0EA] focus:outline-none focus:ring-2 focus:ring-[#3D3160]/30"
                           />
                           <input
                             type="date"
@@ -482,405 +401,198 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
         </div>
       )}
 
-      {/* 2. WEEKLY RHYTHM PLAN */}
       {mode === 'weekly' && (
-        <div className="space-y-6">
-          <SpotlightCard tone="lavender" className="p-6 sm:p-7 space-y-5">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <p className="text-xs font-mono text-[#544480] dark:text-[#C8B8F2]">
-                  {weeklyPlan.rangeLabel}
-                </p>
-                <h2 className="text-2xl sm:text-3xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA] mt-0.5">
-                  This Week: {weeklyPlan.weekTheme}
-                </h2>
-              </div>
-              <div className="flex flex-wrap gap-3 text-xs font-mono">
-                <span className="glass-subtle rounded-full px-3.5 py-1.5 text-[#2E5D40] dark:text-[#9ED5B2]">
-                  Best Day: {weeklyPlan.goldenDay.shortDay} {weeklyPlan.goldenDay.dayNum}
-                </span>
-                <span className="glass-subtle rounded-full px-3.5 py-1.5 text-[#8C4140] dark:text-[#E5A09E]">
-                  Keep Light: {weeklyPlan.cautionDay.shortDay} {weeklyPlan.cautionDay.dayNum}
-                </span>
-              </div>
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-1">
+            <button className="astro-icon" aria-label="Previous week" onClick={() => moveWeek(-7)}><ChevronLeft size={17}/></button>
+            <div className="text-center">
+              <h2 className="font-semibold font-display sm:text-lg">{weeklyPlan.rangeLabel}</h2>
+              {weekStart !== todayYmd && <button className="astro-meta underline" onClick={() => moveWeek(0)}>Back to today</button>}
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="glass-subtle rounded-2xl p-4 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#2E5D40] dark:text-[#9ED5B2]">
-                  <ShieldCheck className="w-4 h-4" />
-                  Lean Into This Week
-                </div>
-                <ul className="space-y-1.5 text-xs text-[#241F1C] dark:text-[#F5F0EA] leading-relaxed">
-                  {weeklyPlan.weekLeanInto.map((it) => (
-                    <li key={it}>· {it}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="glass-subtle rounded-2xl p-4 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#8C4140] dark:text-[#E5A09E]">
-                  <AlertTriangle className="w-4 h-4" />
-                  Keep Distance From
-                </div>
-                <ul className="space-y-1.5 text-xs text-[#241F1C] dark:text-[#F5F0EA] leading-relaxed">
-                  {weeklyPlan.weekDistanceFrom.map((it) => (
-                    <li key={it}>· {it}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </SpotlightCard>
-
-          {/* 7-Day Clickable Card Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
-            {weeklyPlan.days.map((dy) => {
-              const selected = selectedWeekDay === dy.dateYmd;
-              const dayTaskCount = tasks.filter((t) => t.dateYmd === dy.dateYmd && !t.done).length;
-              const tone =
-                dy.tag === 'Golden Day' ? 'sage' : dy.tag === 'Caution Day' ? 'rose' : 'default';
-              return (
-                <SpotlightCard
-                  key={dy.dateYmd}
-                  tone={tone}
-                  onClick={() => setSelectedWeekDay(dy.dateYmd)}
-                  className={`p-4 cursor-pointer transition-all ${
-                    selected
-                      ? 'ring-2 ring-inset ring-[#3D3160] dark:ring-[#E4B872] shadow-md'
-                      : ''
-                  }`}
-                >
-                  <div className="h-full flex flex-col justify-between gap-2.5">
-                  <div>
-                    <div className="flex items-baseline justify-between gap-1">
-                      <span className="text-sm font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
-                        {dy.shortDay} {dy.dayNum}
-                      </span>
-                      <span className={`text-[10px] font-mono ${selected ? 'text-[#3D3160] dark:text-[#E4B872] font-semibold' : 'text-[#786D63] dark:text-[#CFC6BC]'}`}>
-                        {dayTaskCount > 0 ? `${dayTaskCount} open` : `${dy.wealthRating}/${dy.focusRating}`}
-                      </span>
-                    </div>
-                    <p className="text-[11px] font-medium text-[#534941] dark:text-[#CFC6BC] mt-0.5">
-                      {dy.tag} · {dy.moonSignName}
-                    </p>
-                  </div>
-                  <p className="text-[11px] text-[#241F1C] dark:text-[#F5F0EA] leading-snug">
-                    {dy.leanInto}
-                  </p>
-                  <p className="text-[10.5px] text-[#8C4140] dark:text-[#E5A09E] leading-snug border-t border-[var(--border-hairline)] pt-2">
-                    {dy.distanceFrom}
-                  </p>
-                  </div>
-                </SpotlightCard>
-              );
-            })}
+            <button className="astro-icon" aria-label="Next week" onClick={() => moveWeek(7)}><ChevronRight size={17}/></button>
           </div>
-
-          {/* Selected Day Tasks + 1-Line Quick Add */}
-          <SpotlightCard className="p-5 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-[11px] font-mono text-[#544480] dark:text-[#C8B8F2]">
-                  {selectedWeekDay} · {selectedWeekDayInfo?.tag} · {selectedWeekDayInfo?.moonSignName} Moon
-                </p>
-                <h3 className="text-lg font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
-                  Plans for {selectedWeekDayInfo?.shortDay} {selectedWeekDayInfo?.dayNum} ({selectedWeekDayTasks.length})
-                </h3>
-              </div>
+          <div className="astro-card cozy-tone-lavender">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="astro-kicker">Week ahead</span>
+              <h2 className="text-xl font-display font-semibold">{weeklyPlan.weekTheme}</h2>
             </div>
-
-            <form onSubmit={handleWeekDayAdd} className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                value={weekDayQuickTitle}
-                onChange={(e) => setWeekDayQuickTitle(e.target.value)}
-                placeholder={`Add a task for ${selectedWeekDayInfo?.shortDay} ${selectedWeekDayInfo?.dayNum}…`}
-                className="flex-1 min-h-[42px] px-4 rounded-2xl glass-subtle text-sm text-[#241F1C] dark:text-[#F5F0EA] placeholder:text-[#786D63] focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="min-h-[42px] px-5 rounded-full bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] text-xs font-semibold cursor-pointer whitespace-nowrap"
-              >
-                + Add for Day
-              </button>
-            </form>
-
-            {selectedWeekDayTasks.length === 0 ? (
-              <p className="text-xs text-[#786D63] dark:text-[#9E938A] py-2">
-                No tasks scheduled on this day yet — add one above or pick from the recommended weekly list below.
-              </p>
-            ) : (
-              <div className="divide-y divide-[var(--border-hairline)]">
-                {selectedWeekDayTasks.map((t) => (
-                  <div key={t.id} className="py-2.5 flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => onToggleTask(t.id)}
-                      aria-label={`Mark ${t.title} ${t.done ? 'open' : 'done'}`}
-                      className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 cursor-pointer ${
-                        t.done
-                          ? 'bg-[#2F7C67] dark:bg-[#7ED0B6] text-[#FFFDF9] dark:text-[#0E241E]'
-                          : 'border border-[#241F1C]/25 dark:border-white/25'
-                      }`}
-                    >
-                      {t.done && <Check className="w-3 h-3" />}
-                    </button>
-                    <p
-                      className={`flex-1 text-sm ${
-                        t.done ? 'line-through text-[#786D63] dark:text-[#9E938A]' : 'text-[#241F1C] dark:text-[#F5F0EA]'
-                      }`}
-                    >
-                      {t.title}
-                    </p>
-                    <span className="text-[11px] font-mono text-[#786D63] dark:text-[#9E938A]">
-                      {t.category}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteTask(t.id)}
-                      aria-label={`Delete task ${t.title}`}
-                      className="p-1.5 text-[#786D63] hover:text-[#944644] cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </SpotlightCard>
-
-          {/* Suggested Weekly To-Dos */}
-          <SpotlightCard className="p-6 space-y-3">
-            <h3 className="text-lg font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
-              Recommended Weekly To-Dos
-            </h3>
-            <div className="space-y-2.5">
-              {weeklyPlan.suggestedWeeklyTodos.map((wt) => {
-                const exists = tasks.some((t) => t.title === wt.title);
-                return (
-                  <div
-                    key={wt.title}
-                    className="glass-subtle rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-[#241F1C] dark:text-[#F5F0EA]">{wt.title}</p>
-                      <p className="text-xs text-[#786D63] dark:text-[#B9AFA6] mt-0.5 flex items-center gap-1.5">
-                        <Clock className="w-3 h-3" />
-                        {wt.dateYmd} · {wt.timeWindow} — {wt.why}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={exists}
-                      onClick={() => onAddTask(wt.title, wt.category, wt.timeWindow, wt.dateYmd, 'Weekly Plan')}
-                      className={`min-h-[38px] inline-flex items-center gap-1.5 px-4 rounded-full text-xs font-medium shrink-0 whitespace-nowrap ${
-                        exists
-                          ? 'bg-[#2F7C67]/15 text-[#2E5D40] dark:text-[#9ED5B2]'
-                          : 'bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] cursor-pointer hover:opacity-90'
-                      }`}
-                    >
-                      {exists ? <CalendarCheck2 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                      {exists ? 'Planned' : 'Add to To-Dos'}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </SpotlightCard>
-        </div>
-      )}
-
-      {/* 3. MONTHLY & 4. YEAR BLUEPRINT */}
-      {(mode === 'monthly' || mode === 'year') && (
-        <div className="space-y-6">
-          {/* Year Selector + Auto-Plan CTA */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1 p-1 rounded-full glass-subtle">
-              {YEAR_OPTIONS.map((y) => (
-                <button
-                  key={y}
-                  type="button"
-                  onClick={() => onChangeYear(y)}
-                  className={`min-h-[34px] px-3 rounded-full text-xs font-mono cursor-pointer ${
-                    year === y
-                      ? 'bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] font-semibold'
-                      : 'text-[#534941] dark:text-[#CFC6BC]'
-                  }`}
-                >
-                  {y}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[weeklyPlan.goldenDay, weeklyPlan.cautionDay].map((d,i) => (
+                <button key={d.dateYmd} onClick={() => setSelectedWeekDay(d.dateYmd)} className="text-left space-y-1">
+                  <span className="flex gap-2 items-center text-sm font-semibold">
+                    {i === 0 ? <Sparkles size={16}/> : <ShieldCheck size={16}/>}
+                    {i === 0 ? 'Prioritize' : 'Review'} · {d.shortDay} {d.dayNum}
+                  </span>
+                  <span className="block astro-copy">{i === 0 ? d.leanInto : d.distanceFrom}</span>
+                  <span className="block astro-meta">{d.reading.reason}</span>
                 </button>
               ))}
             </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              {autoMsg && (
-                <span className="text-xs font-medium text-[#2E5D40] dark:text-[#9ED5B2] flex items-center gap-1">
-                  <Check className="w-3.5 h-3.5" />
-                  {autoMsg}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={handleAutoPlanClick}
-                className="min-h-[42px] inline-flex items-center gap-2 px-5 rounded-full bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] text-xs font-semibold cursor-pointer hover:opacity-90 whitespace-nowrap"
-              >
-                <Wand2 className="w-4 h-4" />
-                Auto-Plan My {year}
-              </button>
-            </div>
           </div>
 
-          {mode === 'year' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {yearPlan.yearGoalsSuggested.map((q) => (
-                <SpotlightCard key={q.quarter} className="p-5 space-y-1.5">
-                  <p className="text-xs font-mono font-semibold text-[#A66C27] dark:text-[#E4B872]">
-                    {q.quarter} {year} · {q.focus}
-                  </p>
-                  <h3 className="text-lg font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
-                    {q.title}
-                  </h3>
-                  <p className="text-xs text-[#534941] dark:text-[#CFC6BC] leading-relaxed">
-                    {q.rationale}
-                  </p>
-                </SpotlightCard>
-              ))}
-            </div>
-          )}
-
-          {/* 12-Month Simple Heatmap Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {yearPlan.months.map((mo) => {
-              const active = selectedMonth === mo.monthIndex;
-              const tone =
-                mo.overallTag === 'Golden Month'
-                  ? 'honey'
-                  : mo.overallTag === 'Momentum'
-                    ? 'sage'
-                    : mo.overallTag === 'Rest & Review'
-                      ? 'rose'
-                      : 'default';
+          <div className="grid grid-cols-7 gap-1 sm:gap-2">
+            {weeklyPlan.days.map(d => {
+              const count = tasks.filter(t => t.dateYmd === d.dateYmd && !t.done).length;
               return (
-                <SpotlightCard
-                  key={mo.monthIndex}
-                  tone={tone}
-                  onClick={() => setSelectedMonth(mo.monthIndex)}
-                  className={`p-4 space-y-1.5 ${active ? 'ring-2 ring-[#3D3160] dark:ring-[#E4B872]' : ''}`}
-                >
-                  <div className="flex items-start justify-between">
-                    <p className="text-base font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
-                      {mo.monthName}
-                    </p>
-                    <span className="text-[11px] font-mono text-[#786D63] dark:text-[#CFC6BC]">
-                      W{mo.wealthScore}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#534941] dark:text-[#CFC6BC] line-clamp-2 min-h-[2rem]">
-                    {mo.theme}
-                  </p>
-                  <p className="text-[11px] font-mono text-[#786D63] dark:text-[#B9AFA6]">
-                    {mo.overallTag}
-                  </p>
-                </SpotlightCard>
+                <button type="button" key={d.dateYmd} aria-label={d.dateYmd + ', ' + count + ' open plans'}
+                  aria-pressed={selectedWeekDay === d.dateYmd} onClick={() => setSelectedWeekDay(d.dateYmd)}
+                  className="astro-date glass-panel">
+                  <span className="text-[11px]">{d.shortDay}</span>
+                  <strong className="text-base">{d.dayNum}</strong>
+                  <span className="hidden sm:block text-xs">{d.moonSignName}</span>
+                  <span className={`block rounded-full size-1.5 mx-auto mt-1 ${count ? 'bg-current' : 'bg-transparent'}`}/>
+                </button>
               );
             })}
           </div>
-
-          {/* Active Month Honest Detail: Do / Avoid + To-Dos */}
-          <SpotlightCard className="p-6 sm:p-7 space-y-5">
-            <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
+          <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr] items-start">
+            <article className="glass-panel astro-card">
               <div>
-                <p className="text-xs font-mono text-[#A66C27] dark:text-[#E4B872]">
-                  {activeMonth.overallTag} · {activeMonth.activeMaha} / {activeMonth.activeAntar}
-                </p>
-                <h2 className="text-2xl sm:text-3xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA] mt-0.5">
-                  {activeMonth.monthName} {year} — {activeMonth.theme}
-                </h2>
+                <p className="astro-kicker">{day.shortDay} {day.dayNum} · {day.moonPhaseLabel}</p>
+                <h3 className="font-display text-xl font-semibold mt-1">{day.reading.topic}</h3>
               </div>
-              <div className="grid grid-cols-4 gap-2 text-center font-mono text-xs shrink-0">
-                {[
-                  { k: 'Wealth', v: activeMonth.wealthScore },
-                  { k: 'Career', v: activeMonth.careerScore },
-                  { k: 'Love', v: activeMonth.relationshipScore },
-                  { k: 'Energy', v: activeMonth.energyScore },
-                ].map((s) => (
-                  <div key={s.k} className="glass-subtle rounded-xl px-2.5 py-2">
-                    <p className="text-[10px] text-[#786D63] dark:text-[#9E938A]">{s.k}</p>
-                    <p className="text-base font-semibold text-[#241F1C] dark:text-[#F5F0EA]">{s.v}/5</p>
+              <Scores scores={day.reading.scores} details={day.reading.scoreDetails}/>
+              <p className="astro-copy">{day.reading.interpretation}</p>
+              <div className="space-y-1">
+                <p className="text-sm font-semibold">{day.leanInto}</p>
+                <p className="astro-meta">Suggested hora · {day.bestWindow}</p>
+                <p className="astro-copy">Watch for {day.distanceFrom.toLowerCase()}.</p>
+                <p className="astro-meta">Rahu Kaal · {day.cautionWindow}</p>
+              </div>
+              <Evidence reading={day.reading} open/>
+              <button type="button" className="astro-small" onClick={() => onOpenTiming(day.dateYmd)}><Clock size={14}/> Hourly timing</button>
+            </article>
+            <div className="space-y-4">
+              <article className="astro-card glass-panel">
+                <h3 className="font-display text-lg font-semibold">Plans for {day.shortDay} {day.dayNum} ({selectedWeekDayTasks.length})</h3>
+                {selectedWeekDayTasks.length === 0 && <p className="astro-meta">Use Add plan to schedule something for this day.</p>}
+                {selectedWeekDayTasks.map(task => (
+                  <div key={task.id} className="flex gap-2 items-center text-sm">
+                    <button className="astro-icon" aria-label={`Mark ${task.title} ${task.done ? 'open' : 'done'}`} onClick={() => onToggleTask(task.id)}>{task.done && <Check size={15}/>}</button>
+                    <span className={`flex-1 ${task.done ? 'line-through' : ''}`}>{task.title}</span>
+                    <button className="astro-icon" aria-label={'Delete ' + task.title} onClick={() => onDeleteTask(task.id)}><Trash2 size={14}/></button>
                   </div>
                 ))}
-              </div>
+                {suggestion({title: day.leanInto, dateYmd: day.dateYmd, timeWindow: day.bestWindow, category: day.reading.category, why: day.reading.reason},'Daily reading')}
+              </article>
+              <article className="astro-card cozy-tone-sage">
+                <h3 className="font-display text-lg font-semibold">Your weekly actions</h3>
+                {weeklyPlan.suggestedWeeklyTodos.map(t => suggestion(t,'Weekly plan'))}
+              </article>
             </div>
+          </div>
+        </section>
+      )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="glass-subtle rounded-2xl p-4 space-y-1.5">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#2E5D40] dark:text-[#9ED5B2]">
-                  <ShieldCheck className="w-4 h-4" />
-                  Lean Into ({activeMonth.shortName})
-                </div>
-                <p className="text-xs text-[#241F1C] dark:text-[#F5F0EA] leading-relaxed">
-                  {activeMonth.bestFor}
-                </p>
-                <p className="text-[11px] font-mono text-[#786D63] dark:text-[#B9AFA6] flex items-center gap-1.5 pt-1">
-                  <Moon className="w-3 h-3" />
-                  New Moon: {activeMonth.newMoonDate || 'Adjacent'} · Full Moon: {activeMonth.fullMoonDate || 'Adjacent'}
-                </p>
+      {(mode === 'monthly' || mode === 'year') && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <select className="astro-small" value={year} aria-label="Plan year" onChange={e => onChangeYear(Number(e.target.value))}>
+              {Array.from({length: 12}, (_,i) => Number(todayYmd.slice(0,4))-3+i).map(y => <option key={y}>{y}</option>)}
+            </select>
+            {mode === 'year' && <button type="button" disabled={yearPlan.year !== year} onClick={handleAutoPlanClick} className="astro-small"><Wand2 size={14}/> Auto-plan {year}</button>}
+            {mode === 'monthly' && <select className="astro-small" value={selectedMonth} aria-label="Plan month" onChange={e => setSelectedMonth(Number(e.target.value))}>
+              {yearPlan.months.map(m => <option key={m.monthIndex} value={m.monthIndex}>{m.monthName}</option>)}
+            </select>}
+          </div>
+          {autoMsg && <p role="status" className="astro-meta">{autoMsg}</p>}
+          {yearPlan.year !== year ? <p role="status" className="astro-card glass-panel">Comparing daily transits for {year}…</p> :
+          mode === 'year' ? (
+            <>
+              <article className="astro-card cozy-tone-honey">
+                <h2 className="font-display text-xl font-semibold">{yearPlan.headline}</h2>
+                <p className="astro-copy">{yearPlan.overview}</p>
+                <p className="astro-meta">Auto-plan adds the first remaining suggested action in each month.</p>
+              </article>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {yearPlan.yearGoalsSuggested.map(q => (
+                  <article key={q.quarter} className="astro-card glass-panel">
+                    <p className="astro-kicker">{q.quarter} · {q.focus}</p>
+                    <h3 className="font-display font-semibold text-lg">{q.title}</h3>
+                    <p className="astro-copy">{q.rationale}</p>
+                    <button className="astro-small" onClick={() => openMonth(q.monthIndex)}>View {yearPlan.months[q.monthIndex].monthName} <ChevronRight size={14}/></button>
+                  </article>
+                ))}
               </div>
-              <div className="glass-subtle rounded-2xl p-4 space-y-1.5">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#8C4140] dark:text-[#E5A09E]">
-                  <AlertTriangle className="w-4 h-4" />
-                  Keep Distance From ({activeMonth.shortName})
-                </div>
-                <ul className="space-y-1 text-xs text-[#241F1C] dark:text-[#F5F0EA]">
-                  {activeMonth.distanceFrom.map((d) => (
-                    <li key={d}>· {d}</li>
-                  ))}
-                </ul>
+              <h3 className="font-display text-lg font-semibold">All twelve months</h3>
+              <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+                {yearPlan.months.map(m => (
+                  <button key={m.monthIndex} onClick={() => openMonth(m.monthIndex)} className="astro-card glass-panel text-left">
+                    <span className="astro-kicker">{m.monthName}</span>
+                    <strong className="text-sm">{m.theme}</strong>
+                    <span className="astro-meta">{m.overallTag}</span>
+                  </button>
+                ))}
               </div>
-            </div>
-
-            <div className="space-y-2.5">
-              {activeMonth.suggestedTasks.map((st, idx) => {
-                const targetDate = `${year}-${String(activeMonth.monthIndex + 1).padStart(2, '0')}-${String(Math.min(28, 5 + idx * 7)).padStart(2, '0')}`;
-                const exists = tasks.some((t) => t.title === st.title);
-                return (
-                  <div
-                    key={st.title}
-                    className="glass-subtle rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-[#241F1C] dark:text-[#F5F0EA]">{st.title}</p>
-                      <p className="text-xs text-[#786D63] dark:text-[#B9AFA6] mt-0.5">
-                        {st.category} · {st.why}
-                      </p>
+            </>
+          ) : (
+            <>
+              <article className="astro-card cozy-tone-honey">
+                <p className="astro-kicker">{activeMonth.monthName} {year} · {activeMonth.overallTag}</p>
+                <h2 className="font-display text-2xl font-semibold">{activeMonth.theme}</h2>
+                <p className="astro-copy">{activeMonth.solarReading}</p>
+                <Scores details={activeMonth.scoreDetails} scores={{money:activeMonth.wealthScore, career:activeMonth.careerScore, relationships:activeMonth.relationshipScore, health:activeMonth.energyScore}}/>
+                <p className="astro-meta">Averages across {activeMonth.dayCount} dates · New Moon {activeMonth.newMoonDate || '—'} · Full Moon {activeMonth.fullMoonDate || '—'}</p>
+              </article>
+              <div className="grid gap-4 lg:grid-cols-2 items-start">
+                <article className="astro-card glass-panel">
+                  <h3 className="font-display text-xl font-semibold">Three dates to plan around</h3>
+                  {activeMonth.highlights.map((h,i) => (
+                    <div key={h.dateYmd} className="space-y-2">
+                      {suggestion(activeMonth.suggestedTasks[i], 'Monthly plan')}
+                      <p className="astro-copy">{h.reading.interpretation}</p>
+                      <Evidence reading={h.reading}/>
                     </div>
-                    <button
-                      type="button"
-                      disabled={exists}
-                      onClick={() =>
-                        onAddTask(
-                          st.title,
-                          st.category,
-                          `${activeMonth.shortName} ${year}`,
-                          targetDate,
-                          `${year} Monthly Plan`
-                        )
-                      }
-                      className={`min-h-[38px] inline-flex items-center gap-1.5 px-4 rounded-full text-xs font-medium shrink-0 whitespace-nowrap ${
-                        exists
-                          ? 'bg-[#2F7C67]/15 text-[#2E5D40] dark:text-[#9ED5B2]'
-                          : 'bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] cursor-pointer hover:opacity-90'
-                      }`}
-                    >
-                      {exists ? <CalendarCheck2 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                      {exists ? 'Planned' : 'Add to To-Dos'}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </SpotlightCard>
-        </div>
+                  ))}
+                </article>
+                <div className="space-y-4">
+                  <article className="astro-card cozy-tone-sage">
+                    <h3 className="font-display font-semibold text-lg">Strongest focus</h3>
+                    <p className="astro-copy">{activeMonth.bestFor}</p>
+                    <h3 className="font-display font-semibold text-lg">Leave room for review</h3>
+                    <p className="astro-copy">{activeMonth.cautionNote}</p>
+                    <Evidence reading={activeMonth.reviewDay.reading}/>
+                  </article>
+                  <article className="astro-card glass-panel">
+                    <h3 className="font-display font-semibold text-lg">Transit and period changes</h3>
+                    {activeMonth.events.map(event => <p key={event} className="astro-copy">{event}</p>)}
+                  </article>
+                </div>
+              </div>
+            </>
+          )}
+        </section>
       )}
     </motion.div>
   );
 };
+
+function Evidence({ reading, open = false }: { reading: ChartReading; open?: boolean }) {
+  return (
+    <details className="astro-meta" open={open}>
+      <summary className="font-semibold text-[var(--accent)]">Why this date?</summary>
+      <ol className="list-decimal pl-4 space-y-2 mt-2">{reading.evidence.map(item => <li key={item}>{item}</li>)}</ol>
+    </details>
+  );
+}
+
+function Scores({ scores, details }: { scores: ChartReading['scores']; details: ChartReading['scoreDetails'] }) {
+  const [selected, setSelected] = useState<keyof ChartReading['scores'] | null>(null);
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-4 gap-1.5 text-center">
+        {(['money','career','relationships','health'] as const).map((key,i) => (
+          <button key={key} type="button" aria-expanded={selected === key} onClick={() => setSelected(selected === key ? null : key)}
+            className={`rounded-xl py-2 cursor-pointer ${selected === key ? 'cozy-tone-lavender ring-1 ring-[var(--accent)]' : 'glass-subtle'}`}>
+            <span className="block text-[11px] sm:text-xs text-[var(--text-secondary)]">{['Money','Career','Bonds','Routine'][i]}</span>
+            <span className="inline-flex gap-0.5 items-center text-sm sm:text-base font-semibold tabular-nums">
+              {scores[key]}<small className="font-normal">/5</small>
+              <ChevronDown size={11} className={selected === key ? 'rotate-180' : undefined}/>
+            </span>
+          </button>
+        ))}
+      </div>
+      {selected && <p className="astro-meta glass-subtle rounded-xl p-3">{details[selected]}</p>}
+    </div>
+  );
+}

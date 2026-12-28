@@ -55,36 +55,29 @@ export const CosmicScheduleView: React.FC<CosmicScheduleViewProps> = ({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-      className="space-y-8"
+      className="space-y-3 sm:space-y-6"
     >
-      {/* Header + Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
-        <div>
-          <p className="text-xs font-medium text-[#A66C27] dark:text-[#E4B872]">
-            Daily Timing · Do vs. Avoid Windows
-          </p>
-          <h1 className="text-3xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA] mt-1">
-            Simple Hourly Timing for Your Day
-          </h1>
-          <p className="text-sm text-[#534941] dark:text-[#CFC6BC] mt-1 max-w-2xl">
-            Pick one goal to see the calmest hours to act — and the low-clarity hours to step back, review, or rest.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => e.target.value && onChangeDate(e.target.value)}
-            aria-label="Choose schedule date"
-            className="px-4 py-2 rounded-full glass-panel text-xs font-mono text-[#241F1C] dark:text-[#F5F0EA] focus:outline-none cursor-pointer"
-          />
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl sm:text-3xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
+          Daily timing
+        </h1>
+        <input
+          type="date"
+          value={selectedDate}
+          onChange={(e) => e.target.value && onChangeDate(e.target.value)}
+          aria-label="Choose schedule date"
+          className="px-3 py-2 min-h-10 rounded-full glass-panel text-xs font-mono text-[#241F1C] dark:text-[#F5F0EA] cursor-pointer"
+        />
       </div>
-
-      {/* Goal Electional Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-[#786D63] dark:text-[#9E938A] mr-1">Optimize hours for:</span>
+      <label className="sm:hidden flex items-center justify-between gap-2 astro-meta">
+        Plan hours for
+        <select value={goal} onChange={e => onChangeGoal(e.target.value as CosmicGoal)}
+          className="glass-panel rounded-full px-3 text-sm min-h-10 text-[var(--text-primary)]">
+          {GOALS.map(g => <option key={g.id} value={g.id}>{g.label}</option>)}
+        </select>
+      </label>
+      <div className="hidden sm:flex flex-wrap items-center gap-2">
+        <span className="text-xs text-[#786D63] dark:text-[#9E938A] mr-1">Plan hours for</span>
         {GOALS.map((g) => (
           <button
             key={g.id}
@@ -102,14 +95,14 @@ export const CosmicScheduleView: React.FC<CosmicScheduleViewProps> = ({
       </div>
 
       {/* Moon Flow & Daily Briefing */}
-      <SpotlightCard tone={schedule.isMoonSandhi ? 'rose' : 'lavender'} className="p-6 sm:p-7">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+      <SpotlightCard tone={schedule.isMoonSandhi ? 'rose' : 'lavender'} className="p-4 sm:p-7">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-5">
           <div className="space-y-1.5 max-w-3xl">
             <div className="flex items-center gap-2 text-xs font-medium text-[#544480] dark:text-[#C8B8F2]">
               <Moon className="w-4 h-4" />
               {schedule.moonPhaseLabel} · {schedule.paksha}
             </div>
-            <h2 className="text-2xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
+            <h2 className="text-xl sm:text-2xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
               {schedule.dayTone}
             </h2>
             <p className="text-sm text-[#534941] dark:text-[#CFC6BC] leading-relaxed">
@@ -117,45 +110,45 @@ export const CosmicScheduleView: React.FC<CosmicScheduleViewProps> = ({
             </p>
             {schedule.retrogradePlanets.length > 0 && (
               <p className="text-xs font-mono text-[#786D63] dark:text-[#B9AFA6]">
-                Retrograde sky today: {schedule.retrogradePlanets.join(', ')} — double-check agreements.
+                Retrograde · {schedule.retrogradePlanets.join(', ')}
               </p>
             )}
           </div>
-          <div className="flex items-center gap-6 shrink-0 font-mono text-xs text-[#534941] dark:text-[#CFC6BC]">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6 shrink-0 font-mono text-xs text-[#534941] dark:text-[#CFC6BC]">
             <div>
               <p className="text-[#786D63] dark:text-[#9E938A]">Wealth</p>
-              <p className="text-2xl font-semibold text-[#241F1C] dark:text-[#F5F0EA]">{schedule.wealthRating}/5</p>
+              <p className="text-base sm:text-2xl font-semibold text-[#241F1C] dark:text-[#F5F0EA]">{schedule.wealthRating}/5</p>
             </div>
             <div>
               <p className="text-[#786D63] dark:text-[#9E938A]">Focus</p>
-              <p className="text-2xl font-semibold text-[#241F1C] dark:text-[#F5F0EA]">{schedule.focusRating}/5</p>
+              <p className="text-base sm:text-2xl font-semibold text-[#241F1C] dark:text-[#F5F0EA]">{schedule.focusRating}/5</p>
             </div>
             <div>
               <p className="text-[#786D63] dark:text-[#9E938A]">Next Sign</p>
-              <p className="text-2xl font-semibold text-[#241F1C] dark:text-[#F5F0EA]">{schedule.moonNextSignAtDeg}°</p>
+              <p className="text-base sm:text-2xl font-semibold text-[#241F1C] dark:text-[#F5F0EA]">{schedule.moonNextSignAtDeg}°</p>
             </div>
           </div>
         </div>
       </SpotlightCard>
 
       {/* Golden Windows vs Caution / Rest Windows */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <SpotlightCard tone="sage" className="lg:col-span-7 p-6 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5">
+        <SpotlightCard tone="sage" className="lg:col-span-7 p-3 sm:p-6">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-[#2E5D40] dark:text-[#9ED5B2]" />
             <h2 className="text-xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
-              Golden Windows to Act
+              Suggested windows
             </h2>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2 mt-3">
             {schedule.goldenWindows.map((w) => (
               <div
                 key={w.label}
-                className="glass-subtle rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="glass-subtle rounded-2xl p-3 sm:p-4 flex items-center justify-between gap-2"
               >
                 <div className="flex items-start gap-3">
-                  <PlanetEmblem planetId={w.planet} size={36} animated={false} />
+                  <span className="hidden sm:block"><PlanetEmblem planetId={w.planet} size={36} animated={false} /></span>
                   <div>
                     <p className="text-sm font-semibold text-[#241F1C] dark:text-[#F5F0EA]">{w.label}</p>
                     <p className="text-xs font-mono text-[#2E5D40] dark:text-[#9ED5B2] mt-0.5">{w.timeRange}</p>
@@ -173,28 +166,28 @@ export const CosmicScheduleView: React.FC<CosmicScheduleViewProps> = ({
                       w.label
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#356649] dark:bg-[#8ECBA4] text-[#FFFDF9] dark:text-[#102018] text-xs font-medium shrink-0 cursor-pointer hover:opacity-90 whitespace-nowrap"
+                  className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 px-2 sm:px-3.5 py-1.5 rounded-full bg-[#356649] dark:bg-[#8ECBA4] text-[#FFFDF9] dark:text-[#102018] text-xs font-medium shrink-0 cursor-pointer hover:opacity-90 whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Book Slot
+                  <span className="sr-only sm:not-sr-only">Book<span className="sr-only"> {w.label}</span></span>
                 </button>
               </div>
             ))}
           </div>
         </SpotlightCard>
 
-        <SpotlightCard tone="honey" className="lg:col-span-5 p-6 flex flex-col justify-between gap-4">
+        <SpotlightCard tone="honey" className="lg:col-span-5 p-3 sm:p-6 flex flex-col justify-between gap-4">
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-[#8C5618] dark:text-[#E4B872]" />
               <h2 className="text-xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
-                Pause, Review & Rest Windows
+                Pause and review
               </h2>
             </div>
 
             <div className="space-y-3">
               {schedule.cautionWindows.map((c) => (
-                <div key={c.label} className="glass-subtle rounded-2xl p-4 space-y-1">
+                <div key={c.label} className="glass-subtle rounded-2xl p-3 sm:p-4 space-y-1">
                   <p className="text-sm font-semibold text-[#241F1C] dark:text-[#F5F0EA]">{c.label}</p>
                   <p className="text-xs font-mono text-[#8C5618] dark:text-[#E4B872]">{c.timeRange}</p>
                   <p className="text-xs text-[#534941] dark:text-[#CFC6BC]">{c.reason}</p>
@@ -210,16 +203,16 @@ export const CosmicScheduleView: React.FC<CosmicScheduleViewProps> = ({
       </div>
 
       {/* 12-Hour Planetary Hora Timeline */}
-      <SpotlightCard className="p-6 sm:p-7 space-y-5">
+      <SpotlightCard className="p-4 sm:p-7 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CalendarClock className="w-4 h-4 text-[#3D3160] dark:text-[#C8B8F2]" />
-            <h2 className="text-2xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
-              Daytime Planetary Hora Schedule
+            <h2 className="text-xl sm:text-2xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
+              Daytime horas
             </h2>
           </div>
           <span className="text-xs text-[#786D63] dark:text-[#9E938A]">
-            Click Book on any hour to add it to your task list
+            Book an hour to add it to your plans
           </span>
         </div>
 

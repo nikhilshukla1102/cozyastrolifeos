@@ -60,9 +60,8 @@ test('computeRemedyHabits prioritizes developing planets as Core Remedy', () => 
 test('computeActionEnergyScore blends body and sky transparently with leanInto and distanceFrom', () => {
   const chart = computeFullChart(SAMPLE_PROFILES[0], DEFAULT_SETTINGS);
   const schedule = computeDayCosmicSchedule('2027-02-10', chart, DEFAULT_SETTINGS, 'money');
-  const energy = computeActionEnergyScore(schedule, {
+  const log = {
     dateYmd: '2027-02-10',
-    completedHabitIds: [],
     waterGlasses: 7,
     gymMinutes: 40,
     gymType: 'Strength',
@@ -72,7 +71,12 @@ test('computeActionEnergyScore blends body and sky transparently with leanInto a
     energy: 5,
     noPhoneMorning: true,
     journalEntry: '',
-  });
+  } as const;
+  const input = {...log, completedHabitIds: []};
+  const energy = computeActionEnergyScore(schedule, input);
+  const pending = computeActionEnergyScore(schedule, {...input,checkInConfirmed: false});
+  assert.equal(pending.bodyContribution, 0);
+  assert.equal(pending.score, pending.skyContribution * 2);
   assert.ok(energy.score >= 18 && energy.score <= 98);
   assert.ok(energy.bodyContribution > 35 && energy.bodyContribution <= 50);
   assert.ok(energy.skyContribution >= 10 && energy.skyContribution <= 50);

@@ -111,7 +111,7 @@ export const PanchangView: React.FC<PanchangViewProps> = ({ activeProfile, setti
             {[
               ['Sunrise', panchang.sunriseLocal],
               ['Sunset', panchang.sunsetLocal],
-              ['Abhijit Muhurat (Favorable)', panchang.abhijitMuhurat],
+              ['Abhijit Muhurat', panchang.abhijitMuhurat],
               ['Rahu Kaal (Rest / Reflect)', panchang.rahuKaal],
               ['Yamaganda', panchang.yamaganda],
               ['Gulika Kaal', panchang.gulikaKaal],

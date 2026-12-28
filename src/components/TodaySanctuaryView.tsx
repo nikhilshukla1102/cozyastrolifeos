@@ -1,3 +1,4 @@
+import { PlanButton } from './PlanButton';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -50,7 +51,7 @@ interface TodaySanctuaryViewProps {
   onToggleHabit: (habitId: string) => void;
   onAddCustomHabit: (title: string, timeSlot: RemedyHabit['timeSlot']) => void;
   onDeleteCustomHabit: (habitId: string) => void;
-  onAddTask: (title: string, category: PlannerTask['category'], timeWindow: string, source?: string) => void;
+  onAddTask: (title: string, category: PlannerTask['category'], timeWindow: string, source?: string, date?: string) => void;
   onToggleTask: (taskId: string) => void;
   onDeleteTask: (taskId: string) => void;
   onAddExecutionGoal: (desire: string, friction: ExecutionFriction, category: PlannerTask['category']) => void;
@@ -96,8 +97,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [timerRunning, setTimerRunning] = useState(false);
 
-  const [newTaskTitle, setNewTaskTitle] = useState('');
-  const [newTaskCategory, setNewTaskCategory] = useState<PlannerTask['category']>('career');
+  const [habitTime, setHabitTime] = useState<RemedyHabit['timeSlot']>('Morning');
   const [newHabitTitle, setNewHabitTitle] = useState('');
   const [showHabitForm, setShowHabitForm] = useState(false);
   const [taskFilter, setTaskFilter] = useState<'all' | 'active' | 'done'>('all');
@@ -135,22 +135,13 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
   const habitPct = habits.length > 0 ? Math.round((completedHabitsCount / habits.length) * 100) : 0;
   const topCareerMode = wealth.careerVerdict.modes[0];
 
-  const primaryGolden = schedule.goldenWindows[0];
-  const bestWindowLabel = primaryGolden ? primaryGolden.timeRange : 'Morning Golden Hour';
-
-  const handleTaskSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const t = newTaskTitle.trim();
-    if (!t) return;
-    onAddTask(t, newTaskCategory, bestWindowLabel, 'Today');
-    setNewTaskTitle('');
-  };
+  const bestWindowLabel = schedule.preferredWindow;
 
   const handleHabitSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const t = newHabitTitle.trim();
     if (!t) return;
-    onAddCustomHabit(t, 'Morning');
+    onAddCustomHabit(t, habitTime);
     setNewHabitTitle('');
     setShowHabitForm(false);
   };
@@ -161,31 +152,31 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-      className="space-y-7"
+      className="space-y-4 sm:space-y-7"
     >
       {/* 1. Self-Help Hero Row: Calm Greeting + Action Energy Ring + Focus Sprint */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <SpotlightCard tone="default" className="lg:col-span-7 p-6 sm:p-8">
-          <div className="h-full flex flex-col justify-between gap-6">
-          <div className="space-y-2.5">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-stretch">
+        <SpotlightCard tone="default" className="lg:col-span-7 p-4 sm:p-8">
+          <div className="h-full flex flex-col justify-between gap-3 sm:gap-6">
+          <div className="space-y-1.5 sm:space-y-2.5">
             <p className="text-xs font-medium text-[#A66C27] dark:text-[#E4B872]">
               {greeting}, {firstName} · {schedule.varaName} · {placeName.split(',')[0]}
             </p>
             <h1 className="text-[clamp(1.9rem,3.4vw,2.9rem)] font-display font-semibold leading-[1.08] tracking-tight text-shimmer">
-              Small honest steps beat loud wishes.
+              {schedule.reading.topic}
             </h1>
             <p className="text-sm text-[#534941] dark:text-[#CFC6BC] max-w-xl leading-relaxed">
-              Today’s sky reads <span className="font-medium text-[#241F1C] dark:text-[#F5F0EA]">{schedule.dayTone}</span> ({schedule.moonSignName} Moon · {schedule.moonPhaseLabel}). Pair your real body energy with one focused window.
+              {schedule.reading.reason} · {schedule.reading.action}.
             </p>
           </div>
 
-          <div className="space-y-5">
-            <EnergyReadinessRing energy={energy} size={104} />
+          <div className="space-y-3 sm:space-y-5">
+            <EnergyReadinessRing energy={energy} size={88} />
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => onNavigate('planner')}
-                className="min-h-[42px] inline-flex items-center gap-2 px-5 rounded-full bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+                className="min-h-[42px] inline-flex items-center gap-1.5 px-3 sm:px-5 rounded-full bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
               >
                 Open All Plans
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -193,9 +184,9 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('timing')}
-                className="min-h-[42px] inline-flex items-center gap-2 px-4 rounded-full glass-subtle text-[#241F1C] dark:text-[#F5F0EA] text-xs font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+                className="min-h-[42px] inline-flex items-center gap-2 px-3 sm:px-4 rounded-full glass-subtle text-[#241F1C] dark:text-[#F5F0EA] text-xs font-medium hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
               >
-                Hourly Do / Avoid
+                Hourly timing
               </button>
             </div>
           </div>
@@ -203,24 +194,18 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
         </SpotlightCard>
 
         {/* Focused Sprint Card */}
-        <SpotlightCard tone="honey" className="lg:col-span-5 p-6 sm:p-7">
-          <div className="h-full flex flex-col justify-between gap-5">
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-[#8C5618] dark:text-[#E4B872]">
-              Best Window to Start
-            </p>
-            <h2 className="text-2xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
-              {primaryGolden ? primaryGolden.label : 'Midday Focus Window'}
+        <SpotlightCard tone="honey" className="lg:col-span-5 p-4 sm:p-7">
+          <div className="h-full flex flex-col justify-between gap-2 sm:gap-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-1 sm:block">
+            <h2 className="font-display text-base sm:text-2xl font-semibold">
+              Abhijit{schedule.abhijit.caution ? ' · Review' : <span className="hidden sm:inline"> Victory Window</span>}
             </h2>
-            <p className="text-xs font-mono text-[#786D63] dark:text-[#CFC6BC]">
-              {bestWindowLabel}
-            </p>
+            <p className="text-xs font-mono text-[var(--text-secondary)]">{schedule.abhijit.timeRange}</p>
           </div>
-
-          <div className="glass-subtle rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="glass-subtle rounded-2xl p-2 sm:p-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs text-[#786D63] dark:text-[#CFC6BC] whitespace-nowrap">Deep work sprint</p>
-              <p className="text-3xl font-mono font-semibold text-[#241F1C] dark:text-[#F5F0EA] tracking-tight">
+              <p className="hidden sm:block text-xs text-[var(--text-secondary)]">Deep work sprint</p>
+              <p className="text-xl sm:text-3xl font-mono font-semibold text-[#241F1C] dark:text-[#F5F0EA] tracking-tight">
                 {mins}:{secs}
               </p>
             </div>
@@ -231,7 +216,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
                 className="min-h-[40px] inline-flex items-center gap-1.5 px-4 rounded-full bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] text-xs font-semibold cursor-pointer hover:opacity-90 transition-opacity whitespace-nowrap"
               >
                 {timerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                {timerRunning ? 'Pause' : 'Start Focus'}
+                {timerRunning ? 'Pause' : 'Focus'}
               </button>
               <button
                 type="button"
@@ -247,9 +232,9 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
             </div>
           </div>
 
-          <div className="space-y-2 border-t border-[var(--border-hairline)] pt-3">
+          <div className="hidden sm:block space-y-2 border-t border-[var(--border-hairline)] pt-3">
             <p className="text-xs text-[#534941] dark:text-[#CFC6BC] leading-relaxed">
-              {primaryGolden?.reason || 'Guard this window for one meaningful action instead of busywork.'}
+              {schedule.abhijit.caution ? `Abhijit overlaps a caution period. For focused work, try ${bestWindowLabel}.` : 'A traditional midday interval for one short task.'}
             </p>
             <button
               type="button"
@@ -264,11 +249,11 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
       </section>
 
       {/* 1b. Unified At-a-Glance LifeOS Dashboard Strip + Prominent My Charts Button */}
-      <section aria-label="LifeOS overview" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <section aria-label="LifeOS overview" className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5">
         <SpotlightCard
           tone="honey"
           onClick={() => onNavigate('wealth')}
-          className="p-4 flex flex-col justify-between gap-2.5 cursor-pointer"
+          className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer"
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-[#8C5618] dark:text-[#E4B872]">
@@ -277,7 +262,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
             <TrendingUp className="w-4 h-4 text-[#8C5618] dark:text-[#E4B872]" />
           </div>
           <div>
-            <p className="text-xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA] leading-tight">
+            <p className="mt-1 text-base sm:text-xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA] leading-tight">
               {topCareerMode.shortLabel} · <span className="font-mono">{topCareerMode.score}%</span>
             </p>
             <p className="text-[11px] text-[#534941] dark:text-[#CFC6BC] mt-0.5 truncate">
@@ -289,7 +274,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
         <SpotlightCard
           tone="lavender"
           onClick={() => onNavigate('planner')}
-          className="p-4 flex flex-col justify-between gap-2.5 cursor-pointer"
+          className="p-3 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer"
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-[#544480] dark:text-[#C8B8F2]">
@@ -298,16 +283,16 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
             <CalendarCheck2 className="w-4 h-4 text-[#544480] dark:text-[#C8B8F2]" />
           </div>
           <div>
-            <p className="text-xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA] leading-tight">
+            <p className="mt-1 text-base sm:text-xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA] leading-tight">
               <span className="font-mono">{openTasksAll.length}</span> open
             </p>
             <p className="text-[11px] text-[#534941] dark:text-[#CFC6BC] mt-0.5">
-              {todayOpenCount} due today · View planner →
+              {todayOpenCount} due today <span className="hidden sm:inline">· View planner →</span>
             </p>
           </div>
         </SpotlightCard>
 
-        <SpotlightCard tone="sage" className="p-4 flex flex-col justify-between gap-2.5">
+        <SpotlightCard tone="sage" className="p-3 sm:p-4 flex flex-col justify-between gap-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-[#2E5D40] dark:text-[#9ED5B2]">
               Daily Rituals
@@ -315,7 +300,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
             <Sun className="w-4 h-4 text-[#2E5D40] dark:text-[#9ED5B2]" />
           </div>
           <div className="space-y-2">
-            <p className="text-xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA] leading-tight">
+            <p className="mt-1 text-base sm:text-xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA] leading-tight">
               <span className="font-mono">{completedHabitsCount}/{habits.length}</span> done
             </p>
             <div className="h-1.5 rounded-full bg-black/8 dark:bg-white/10 overflow-hidden">
@@ -327,7 +312,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
           </div>
         </SpotlightCard>
 
-        <SpotlightCard tone="default" className="p-4 flex flex-col justify-between gap-3">
+        <SpotlightCard tone="default" className="p-3 sm:p-4 flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-[#3D3160] dark:text-[#C8B8F2]">
               Vedic Blueprint
@@ -337,7 +322,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
           <button
             type="button"
             onClick={onOpenMyCharts}
-            className="min-h-[40px] w-full inline-flex items-center justify-center gap-1.5 px-4 rounded-full bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+            className="min-h-[40px] w-full inline-flex items-center justify-center gap-1 px-2 rounded-full bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
           >
             My Charts
             <ArrowRight className="w-3.5 h-3.5" />
@@ -352,7 +337,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
             <ShieldCheck className="w-4 h-4" />
             Lean Into Today
           </div>
-          <ul className="space-y-2 text-sm text-[#241F1C] dark:text-[#F5F0EA] leading-snug">
+          <ul className="mt-2 space-y-2 text-sm text-[#241F1C] dark:text-[#F5F0EA] leading-snug">
             {energy.leanInto.map((item) => (
               <li key={item} className="flex items-start gap-2">
                 <span className="text-[#2E5D40] dark:text-[#9ED5B2] font-bold">·</span>
@@ -367,7 +352,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
             <AlertTriangle className="w-4 h-4" />
             Keep Distance From Today
           </div>
-          <ul className="space-y-2 text-sm text-[#241F1C] dark:text-[#F5F0EA] leading-snug">
+          <ul className="mt-2 space-y-2 text-sm text-[#241F1C] dark:text-[#F5F0EA] leading-snug">
             {energy.distanceFrom.map((item) => (
               <li key={item} className="flex items-start gap-2">
                 <span className="text-[#8C4140] dark:text-[#E5A09E] font-bold">·</span>
@@ -386,7 +371,9 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
               Body & Habit Check-In
             </h2>
             <p className="text-xs sm:text-sm text-[#786D63] dark:text-[#9E938A]">
-              Tap the glass to pour water, track 90-minute sleep cycles, and log movement & mood.
+              {wellness.checkInConfirmed === false
+                ? 'Review the starting values below. Your score uses only your chart until you confirm.'
+                : 'Your check-in is included in today’s score. Changes update it automatically.'}
             </p>
           </div>
           <button
@@ -520,6 +507,11 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
             </div>
           </SpotlightCard>
         </div>
+        {wellness.checkInConfirmed === false && (
+          <button className="astro-button" type="button" onClick={() => onUpdateWellness({checkInConfirmed: true})}>
+            <Check size={16}/> Confirm check-in
+          </button>
+        )}
       </section>
 
       {/* 4. Close the Execution Gap */}
@@ -564,14 +556,17 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
           </div>
 
           {showHabitForm && (
-            <form onSubmit={handleHabitSubmit} className="flex gap-2">
+            <form onSubmit={handleHabitSubmit} className="flex flex-wrap my-3 gap-2">
               <input
                 type="text"
                 value={newHabitTitle}
                 onChange={(e) => setNewHabitTitle(e.target.value)}
                 placeholder="Add a simple daily habit…"
-                className="flex-1 min-h-[42px] px-4 rounded-2xl glass-subtle text-sm text-[#241F1C] dark:text-[#F5F0EA] placeholder:text-[#786D63] focus:outline-none"
+                className="flex-1 min-w-0 min-h-[42px] px-4 rounded-2xl glass-subtle text-sm text-[#241F1C] dark:text-[#F5F0EA] placeholder:text-[#786D63] focus:outline-none"
               />
+              <select aria-label="Habit time" className="glass-subtle text-xs rounded-xl p-2" value={habitTime} onChange={e => setHabitTime(e.target.value as RemedyHabit['timeSlot'])}>
+                <option>Morning</option><option>Midday</option><option>Evening</option>
+              </select>
               <button
                 type="submit"
                 className="min-h-[42px] px-4 rounded-full bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] text-xs font-semibold cursor-pointer"
@@ -609,8 +604,9 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
                       {h.title}
                     </p>
                     <p className="text-[11px] text-[#786D63] dark:text-[#9E938A] mt-0.5">
-                      {h.planet} · {h.timeSlot} · {h.durationLabel}
+                      {!h.isCustom && h.planet + ' · '}{h.timeSlot} · {h.durationLabel}
                     </p>
+                    {!h.isCustom && <details className="astro-meta mt-1"><summary>Why this habit?</summary>{h.whyChart}</details>}
                   </div>
                   {h.isCustom && (
                     <button
@@ -667,35 +663,11 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
             </div>
           </div>
 
-          <form onSubmit={handleTaskSubmit} className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="text"
-              value={newTaskTitle}
-              onChange={(e) => setNewTaskTitle(e.target.value)}
-              placeholder="Add one clear action…"
-              className="flex-1 min-h-[42px] px-4 rounded-2xl glass-subtle text-sm text-[#241F1C] dark:text-[#F5F0EA] placeholder:text-[#786D63] focus:outline-none"
-            />
-            <div className="flex gap-2">
-              <select
-                value={newTaskCategory}
-                onChange={(e) => setNewTaskCategory(e.target.value as PlannerTask['category'])}
-                aria-label="Task category"
-                className="min-h-[42px] px-3 rounded-2xl glass-subtle text-xs text-[#241F1C] dark:text-[#F5F0EA] focus:outline-none cursor-pointer"
-              >
-                <option value="career">Career</option>
-                <option value="money">Money</option>
-                <option value="health">Body</option>
-                <option value="remedy">Ritual</option>
-                <option value="personal">Personal</option>
-              </select>
-              <button
-                type="submit"
-                className="min-h-[42px] px-4 rounded-full bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] text-xs font-semibold cursor-pointer whitespace-nowrap"
-              >
-                Add
-              </button>
-            </div>
-          </form>
+          <div className="my-3">
+            <PlanButton date={schedule.dateYmd} onSave={(title, category, date) =>
+              onAddTask(title, category, date === schedule.dateYmd ? bestWindowLabel : 'Flexible', 'Today', date)
+            }/>
+          </div>
 
           {filteredTasks.length === 0 ? (
             <div className="py-8 text-center text-sm text-[#786D63] dark:text-[#9E938A]">

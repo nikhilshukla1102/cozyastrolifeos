@@ -1,3 +1,4 @@
+import type { ChartReading } from './chartGuidance';
 import type { ClassicalPlanetId } from './types';
 
 export type CosmicGoal = 'money' | 'career' | 'focus' | 'relationships' | 'health';
@@ -15,6 +16,7 @@ export interface HoraWindow {
 }
 
 export interface DayCosmicSchedule {
+  reading: ChartReading;
   dateYmd: string;
   moonSignName: string;
   moonSignIndex: number;
@@ -28,6 +30,8 @@ export interface DayCosmicSchedule {
   daySummary: string;
   focusRating: number; // 1..5
   wealthRating: number; // 1..5
+  abhijit: { timeRange: string; caution: boolean };
+  preferredWindow: string;
   goldenWindows: Array<{ label: string; timeRange: string; reason: string; planet: ClassicalPlanetId }>;
   cautionWindows: Array<{ label: string; timeRange: string; reason: string }>;
   horas: HoraWindow[];
@@ -44,7 +48,18 @@ export interface DayCosmicSchedule {
   journalPrompt: string;
 }
 
+export interface ForecastDay {
+  dateYmd: string;
+  reading: ChartReading;
+}
+
 export interface MonthPlan {
+  solarReading: string;
+  scoreDetails: ChartReading['scoreDetails'];
+  highlights: ForecastDay[];
+  reviewDay: ForecastDay;
+  events: string[];
+  dayCount: number;
   monthIndex: number; // 0..11
   monthName: string;
   shortName: string;
@@ -70,6 +85,7 @@ export interface MonthPlan {
   cautionNote: string;
   distanceFrom: string[];
   suggestedTasks: Array<{
+    dateYmd: string;
     title: string;
     category: 'money' | 'career' | 'health' | 'remedy' | 'personal';
     why: string;
@@ -84,6 +100,7 @@ export interface YearAutoPlan {
   wealthPeakMonths: number[]; // 0..11 indices
   months: MonthPlan[];
   yearGoalsSuggested: Array<{
+    monthIndex: number;
     quarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
     title: string;
     focus: 'money' | 'career' | 'health' | 'relationships';
@@ -163,6 +180,7 @@ export interface RemedyHabit {
 }
 
 export interface DailyWellnessLog {
+  checkInConfirmed?: boolean;
   dateYmd: string;
   completedHabitIds: string[];
   waterGlasses: number; // goal 8
@@ -188,6 +206,7 @@ export interface PlannerTask {
 }
 
 export interface ActionEnergySummary {
+  chartOnly: boolean;
   score: number; // 0..100 honest readiness blend
   label: 'Peak Flow' | 'Steady Drive' | 'Gentle Pace' | 'Recover First';
   skyContribution: number; // 0..50
@@ -198,6 +217,7 @@ export interface ActionEnergySummary {
 }
 
 export interface WeekDaySummary {
+  reading: ChartReading;
   dateYmd: string;
   shortDay: string; // Mon, Tue...
   dayNum: string; // 28

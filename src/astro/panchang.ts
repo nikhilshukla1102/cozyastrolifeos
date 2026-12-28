@@ -35,6 +35,13 @@ const RAHU_SEGMENT = [8, 2, 7, 5, 6, 4, 3];
 const YAMA_SEGMENT = [5, 4, 3, 2, 1, 7, 6];
 const GULIKA_SEGMENT = [7, 6, 5, 4, 3, 2, 1];
 
+/** Compare fractions of daylight before clock rounding, with exclusive end times. */
+export function overlapsCaution(weekday: number, index: number, divisions: number) {
+  return [RAHU_SEGMENT[weekday], YAMA_SEGMENT[weekday]].some(segment =>
+    index * 8 < segment * divisions && (index + 1) * 8 > (segment - 1) * divisions
+  );
+}
+
 // Day Choghadiya starting ruler index per weekday (Sun=0..Sat=6)
 const CHOG_NAMES: Array<{ name: string; quality: 'Auspicious' | 'Neutral' | 'Cautious' }> = [
   { name: 'Udveg', quality: 'Cautious' },
