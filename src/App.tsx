@@ -272,7 +272,6 @@ export default function App() {
   const [showAspects, setShowAspects] = useState(true);
   const [showTransits, setShowTransits] = useState(false);
   const [selectedPlanetId, setSelectedPlanetId] = useState<PlanetId | null>('Sun');
-  const [quotaExceeded, setQuotaExceeded] = useState(false);
 
   const todayYmd = getLocalTodayYmd();
 
@@ -294,13 +293,6 @@ export default function App() {
       // ignore storage errors
     }
   }, [isDark]);
-
-  // Listen for Google Maps Platform Demo Key quota exceeded events
-  useEffect(() => {
-    const onQuota = () => setQuotaExceeded(true);
-    window.addEventListener('gmp-quota-exceeded', onQuota);
-    return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
-  }, []);
 
   // Persist user data locally
   useEffect(() => {
@@ -609,16 +601,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F0E9] dark:bg-[#0F0D18] cozy-paper-bg text-[#241F1C] dark:text-[#F5F0EA] transition-colors duration-300">
-      {/* Subtle Google Maps Quota Banner if ever triggered */}
-      {quotaExceeded && (
-        <div
-          role="alert"
-          className="px-4 py-2 text-center text-xs bg-[#F6EDE0]/90 dark:bg-[#2E2219]/90 border-b border-[var(--glass-border)] text-[#7A4E16] dark:text-[#F0C886]"
-        >
-          Map search reached its temporary limit — you can still pick preset cities or enter coordinates directly.
-        </div>
-      )}
-
       {/* Glass Floating Toast Notification */}
       <AnimatePresence>
         {toast && (
@@ -1396,7 +1378,7 @@ export default function App() {
         </div>
       </nav>
 
-      {/* Cozy Add Birth Profile Modal with Google Maps Picker */}
+      {/* Add birth profile */}
       <BirthProfileModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}

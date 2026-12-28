@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { DEFAULT_CITIES } from '../astro/constants';
 import type { BirthProfile, ProfileGender } from '../astro/types';
-import { BirthplaceMapPicker, type SelectedBirthplace } from './BirthplaceMapPicker';
+import { birthplaceTimezone, validCoordinates, type Birthplace } from '../astro/birthplace';
+import { BirthplaceMapPicker } from './BirthplaceMapPicker';
 
 export const GENDER_OPTIONS: Array<{ value: ProfileGender; label: string }> = [
   { value: 'female', label: 'Female' },
@@ -34,20 +35,20 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
   const [date, setDate] = useState('1995-08-18');
   const [time, setTime] = useState('09:30');
   const [unknownTime, setUnknownTime] = useState(false);
-  const [place, setPlace] = useState<SelectedBirthplace>({
+  const [place, setPlace] = useState<Birthplace>({
     placeName: DEFAULT_CITIES[0].name,
     latitude: DEFAULT_CITIES[0].latitude,
     longitude: DEFAULT_CITIES[0].longitude,
-    utcOffsetMinutes: DEFAULT_CITIES[0].utcOffsetMinutes,
-    timezoneId: DEFAULT_CITIES[0].timezoneId,
-    timezoneLabel: DEFAULT_CITIES[0].timezoneLabel,
   });
+  const [choosingPlace, setChoosingPlace] = useState(false);
+  const birthTime = unknownTime ? '12:00' : time || '12:00';
+  const zone = useMemo(() => birthplaceTimezone(place, date, birthTime), [place, date, birthTime]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !e.defaultPrevented) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -70,15 +71,13 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
       setError('Please enter a valid date (YYYY-MM-DD).');
       return;
     }
-    if (
-      !Number.isFinite(place.latitude) ||
-      place.latitude < -90 ||
-      place.latitude > 90 ||
-      !Number.isFinite(place.longitude) ||
-      place.longitude < -180 ||
-      place.longitude > 180
-    ) {
+    if (choosingPlace) return;
+    if (!validCoordinates(place.latitude, place.longitude)) {
       setError('Latitude must be in [-90, 90] and longitude in [-180, 180].');
+      return;
+    }
+    if (!Number.isInteger(zone.utcOffsetMinutes) || zone.utcOffsetMinutes < -720 || zone.utcOffsetMinutes > 840) {
+      setError('Please verify the UTC offset in minutes.');
       return;
     }
     setError(null);
@@ -87,13 +86,11 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
       name: trimmedName,
       gender,
       date,
-      time: unknownTime ? '12:00' : time || '12:00',
+      time: birthTime,
       placeName: place.placeName,
       latitude: place.latitude,
       longitude: place.longitude,
-      utcOffsetMinutes: place.utcOffsetMinutes,
-      timezoneId: place.timezoneId,
-      timezoneLabel: place.timezoneLabel,
+      ...zone,
       unknownBirthTime: unknownTime,
       createdAt: new Date().toISOString(),
     });
@@ -221,22 +218,12 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
             </label>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#584E45] dark:text-[#CEC5BB]">
-                Birthplace &amp; timezone
-              </span>
-              <span className="text-[11px] font-mono text-[#7C7166] dark:text-[#A1968C] truncate max-w-[60%]">
-                {place.placeName}
-              </span>
-            </div>
-            <BirthplaceMapPicker
-              value={place}
-              birthDate={date}
-              birthTime={unknownTime ? '12:00' : time}
-              onChange={setPlace}
-            />
-          </div>
+          <BirthplaceMapPicker
+            value={place}
+            zone={zone}
+            onChange={setPlace}
+            onChoosingChange={setChoosingPlace}
+          />
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-[var(--border-hairline)]">
             <button
@@ -248,7 +235,8 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-full bg-[#3D325A] dark:bg-[#E0B46E] text-[#FFFDF9] dark:text-[#16131D] text-sm font-semibold hover:opacity-92 transition-opacity cursor-pointer"
+              disabled={choosingPlace}
+              className="px-6 py-2.5 rounded-full bg-[#3D325A] dark:bg-[#E0B46E] text-[#FFFDF9] dark:text-[#16131D] text-sm font-semibold hover:opacity-92 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isFirstProfile ? 'Create & Enter' : 'Create My Profile'}
             </button>

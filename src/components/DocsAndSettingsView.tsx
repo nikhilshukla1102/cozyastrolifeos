@@ -46,7 +46,7 @@ const OSS_MATRIX = [
 ];
 
 const FEATURE_REGISTRY = [
-  { id: 'CALC-01', module: 'Birth & Timezone', feature: 'Gregorian ↔ JD, UTC, Historical Offset, Google Maps Picker', status: 'Tested & Live' },
+  { id: 'CALC-01', module: 'Birth & Timezone', feature: 'Gregorian ↔ JD, UTC, Historical Offset, Birthplace Map', status: 'Tested & Live' },
   { id: 'CALC-02', module: 'Ephemeris', feature: 'Geocentric Sun–Pluto + True/Mean Nodes + Retrograde/Combust', status: 'Tested & Live' },
   { id: 'CALC-03', module: 'Ayanamsa', feature: 'Lahiri (Chitrapaksha), Raman, KP, Fagan-Bradley', status: 'Tested & Live' },
   { id: 'CALC-04', module: 'Divisional', feature: 'All 16 Shodashavarga Charts (D1–D60) + Sensitivity Flags', status: 'Tested & Live' },
