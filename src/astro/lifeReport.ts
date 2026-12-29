@@ -1,3 +1,4 @@
+import { outlook } from './forecastText';
 import { recentRoutine, relatedPrompt, type RoutineContext } from './chapterPrompts';
 import { RASHIS } from './constants';
 import { computeTransits } from './engine';
@@ -8,7 +9,7 @@ import type { FullChartResult, ClassicalPlanetId as Planet, DivisionalCode } fro
 import type { PlannerTask, YearAutoPlan } from './plannerTypes';
 import type { SkyChange } from './timeline';
 
-export const readingVersion = '2.1';
+export const readingVersion = '3.0';
 export const workContexts = ['Exploring','Employed','Job search','Freelance','Studying','Running a business'] as const;
 export type WorkContext = typeof workContexts[number];
 type Category = PlannerTask['category'];
@@ -144,7 +145,7 @@ export function buildLifeReport(chart:FullChartResult, date:string, plan:YearAut
       const reliable=natal.filter(p=>stableSigns.includes(p.id) && ch.indicators.includes(p.id as Planet));
       const evidence=reliable.map(p=>`${p.id} stays in ${p.signName} across the sampled birth times.`);
       const planet=reliable[0]?.id as Planet | undefined;
-      return {...common,evidence,headline:planet ? talent[planet][0] : 'A question to explore',
+      return {...common,evidence,headline:planet ? talent[planet][0] : 'Birth time needed',
         summary:planet ? `${planet} is a starting point for thinking about ${talent[planet][0].toLowerCase()}. ${ch.alternate}` : 'There is too little stable information for a personal reading here. Use the question as a reflection prompt.',
         status:'Limited timing', timing:'A more precise birth time is needed for house-based timing and periods.',
         changes:[],until:date,basis:'Stable signs only'};
@@ -199,6 +200,8 @@ export function buildLifeReport(chart:FullChartResult, date:string, plan:YearAut
     const decision=changes.filter(e=>e.kind==='period' || (e.planet!=='Moon' && (e.house===house || factors.has(e.planet as Planet))));
     const window=decision.slice(0,3);
     const timing=`${period.lords.length ? 'Vimshottari · ' : ''}${period.label}. ${active.length ? 'Period links to this topic · '+active.join(', ')+'. ' : ''}${transit.id} is ${transit.isRetrograde && transit.dignity!=='Node' ? 'retrograde ' : ''}in ${transit.signName} H${transit.houseNumber} at local noon. ${transit.isRetrograde && transit.dignity!=='Node' ? 'Revisit an earlier decision before adding another commitment.' : related.length ? 'This transit revisits the house in focus.' : 'This points toward '+houses[transit.houseNumber].topic.toLowerCase()+'.'}`;
+    const phase=period.lords.at(-1);
+    if(phase)summary=outlook(id,phase).possibility+' '+summary;
     return {...common,headline,summary,status,evidence,changes:window, timing,
       basis:divisionOK ? 'D1 + '+division : 'D1', until:window[0]?.date ?? (plan.year+1)+'-02-15',
       caution:(tension ? 'Watch for '+talent[key][1].toLowerCase()+'. ' : '')+caution,

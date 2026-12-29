@@ -259,8 +259,8 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
             <p className="astro-copy mt-1">{change}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button className="astro-button" onClick={()=>onReport(false)}>Life report</button>
-            <button className="astro-small" onClick={()=>onReport(true)}>Ask my Kundali</button>
+            <button className="astro-small" onClick={()=>onReport(false)}>Life report</button>
+            <button className="astro-button" onClick={()=>onReport(true)}>Ask my Kundali</button>
           </div>
         </div>
       </section>

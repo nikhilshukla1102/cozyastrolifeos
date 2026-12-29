@@ -69,7 +69,7 @@ export const WealthDirectionView: React.FC<WealthDirectionViewProps> = ({
               {verdict.winningHeadline}
             </h1>
             <p className="text-sm sm:text-[15px] leading-relaxed text-[#534941] dark:text-[#CFC6BC]">
-              One field to explore · <strong className="text-[#241F1C] dark:text-[#F5F0EA]">{verdict.bestField}</strong>. {wealth.d2Summary}
+              Field linked to your chart · <strong className="text-[#241F1C] dark:text-[#F5F0EA]">{verdict.bestField}</strong>. {wealth.d2Summary}
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-2">
@@ -135,7 +135,7 @@ export const WealthDirectionView: React.FC<WealthDirectionViewProps> = ({
                     {m.shortLabel}
                     {isTop && (
                       <span className="text-[10px] font-mono text-[#2E5D40] dark:text-[#9ED5B2]">
-                        · Explore
+                        · {verdict.close?"Close match":"Leading match"}
                       </span>
                     )}
                   </span>
@@ -154,7 +154,7 @@ export const WealthDirectionView: React.FC<WealthDirectionViewProps> = ({
         <SpotlightCard tone="sage" className="lg:col-span-7 p-6 sm:p-7 space-y-4">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#2E5D40] dark:text-[#9ED5B2]">
             <ShieldCheck className="w-4 h-4" />
-            Options to explore
+            Roles that fit these strengths
           </div>
           <ul className="space-y-2.5 text-sm text-[#241F1C] dark:text-[#F5F0EA] leading-relaxed">
             {verdict.bestRoles.map((role) => (

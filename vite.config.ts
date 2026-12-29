@@ -16,7 +16,7 @@ export default defineConfig(() => {
         closeBundle(error?: Error) {
           const dir = path.resolve(import.meta.dirname,'dist');
           if (error || !fs.existsSync(path.join(dir,'assets'))) return;
-          const files=['/index.html','/manifest.webmanifest','/cozy.svg',...fs.readdirSync(path.join(dir,'assets')).filter(file=>/\.(js|css|woff2)$/.test(file)).map(file=>'/assets/'+file)];
+          const files=['/index.html','/manifest.webmanifest','/cozy.svg','/third-party-readings.txt',...fs.readdirSync(path.join(dir,'assets')).filter(file=>/\.(js|css|woff2)$/.test(file)).map(file=>'/assets/'+file)];
           const images = path.resolve(import.meta.dirname, 'src/assets/images');
           if(fs.existsSync(images)){
             for (const item of fs.readdirSync(images)) {

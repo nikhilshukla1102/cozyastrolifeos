@@ -453,3 +453,34 @@ button:not(:disabled), summary { cursor: pointer; }
   .life-report> :not(:last-child) { margin-bottom:.65rem; }
 }
 
+/* Question controls and numbered evidence stay compact on narrow screens. */
+.kundali-chat { max-width: 850px; margin-inline: auto; overflow-wrap: anywhere; }
+.kundali-chat .astro-card { min-width: 0; }
+.kundali-chat .astro-small { white-space:normal; line-height:1.35; }
+.kundali-modes { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; padding:4px; border-radius:18px; background:var(--tone-lavender); }
+.kundali-modes button { min-height:38px; padding:5px; font-size:13px; font-weight:600; border-radius:14px; cursor:pointer; }
+.kundali-modes button[aria-pressed=true] { background:#413568; color:#fffaf3; }
+.dark .kundali-modes button[aria-pressed=true] {background:#e4b872; color:#201c24}
+.kundali-composer { display:flex; align-items:flex-end; gap:8px; border-radius:22px; border:1px solid var(--border-hairline); background:rgb(255 255 255/.5); padding:10px; }
+.dark .kundali-composer {background:rgb(0 0 0/.14)}
+.kundali-composer:focus-within {outline:2px solid #a78dc7;}
+.kundali-composer textarea { resize:vertical; width:100%; min-width:0; padding:4px 6px; font-size:16px; line-height:1.45; outline:none; }
+.kundali-composer .astro-button { min-width:42px; height:42px; padding:0; justify-content:center; }
+.kundali-question { display:flex; align-items:center; gap:10px; margin-left:auto; padding:14px 18px; border-radius:24px 24px 6px 24px; width:fit-content; max-width:94%; background:var(--tone-lavender); font-size:15px; }
+.kundali-question svg { flex-shrink:0; }
+.kundali-steps li { display:grid; grid-template-columns:28px minmax(0,1fr); gap:12px; padding-block:14px; border-top:1px solid var(--border-hairline); }
+.kundali-steps li > span { background:var(--tone-lavender); display:grid; place-items:center; height:28px; border-radius:100%; font-size:12px; font-weight:600; }
+.kundali-steps h4 { font-weight:600; line-height:1.6; }
+.kundali-steps p { font-size:14px; line-height:1.65; margin-top:5px; }
+.kundali-stages section { padding-block:12px; display:grid; gap:7px; border-top:1px solid var(--border-hairline); }
+.kundali-stages h4 { margin-bottom:6px; }
+.kundali-chat .reading-choice { margin-block:4px; white-space:normal; line-height:1.5; }
+.kundali-chat details > summary { cursor:pointer; padding-block:6px; }
+@media(max-width:620px) {
+  .kundali-modes { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .kundali-steps li { grid-template-columns:24px minmax(0,1fr); gap:9px; }
+  .kundali-steps li > span { height:24px; }
+  .kundali-chat .astro-small { min-height:38px; }
+}
+@media print { .print-life article:has(section) { break-inside:auto; } .print-life article p {break-inside:avoid;} }
+

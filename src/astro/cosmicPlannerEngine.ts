@@ -782,7 +782,7 @@ export function computeCareerPathVerdict(chart: FullChartResult): CareerVerdictR
   const close = gap <= 6;
   const marginNote = close ? 'Mixed evidence' : 'Stronger emphasis';
   const winningHeadline = chart.reliability.limited ? 'Career comparison needs a birth time' :
-    close ? `Explore both ${winner.shortLabel} and ${runnerUp.shortLabel}` : winner.label;
+    close ? `Compare ${winner.shortLabel} and ${runnerUp.shortLabel}` : winner.label;
 
   const bestRoles =
     winner.id === 'job'

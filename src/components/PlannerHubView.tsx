@@ -1,3 +1,5 @@
+import { YearInput,DateField } from './ReadingDate';
+import { yearDate,validDay } from '../astro/readingRequest';
 import { PlanButton } from './PlanButton';
 import { RASHIS } from '../astro/constants';
 import type { ChartReading } from '../astro/chartGuidance';
@@ -32,7 +34,7 @@ interface PlannerHubViewProps {
   todayYmd: string;
   yearPlan: YearAutoPlan;
   year: number;
-  onChangeYear: (y: number) => void;
+  onChangeDate: (d:string) => void;
   tasks: PlannerTask[];
   onAddTask: (
     title: string,
@@ -60,7 +62,7 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
   todayYmd,
   yearPlan,
   year,
-  onChangeYear,
+  onChangeDate,
   tasks,
   onAddTask,
   onToggleTask,
@@ -73,9 +75,8 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
   initialMode = 'todos', initialDate,
 }) => {
   const [mode, setMode] = useState<PlannerMode>(initialMode);
-  const [selectedMonth, setSelectedMonth] = useState<number>(
-    Number(todayYmd.slice(5, 7)) - 1
-  );
+  const selectedMonth=Number(initialDate.slice(5,7))-1;
+  const changeMonth=(i:number)=>onChangeDate(year+'-'+String(i+1).padStart(2,'0')+'-01');
   const [autoMsg, setAutoMsg] = useState<string | null>(null);
 
   // All To-Dos filters + quick-add form + search + inline edit
@@ -86,14 +87,17 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
   const [editTitle, setEditTitle] = useState('');
   const [editDate, setEditDate] = useState(todayYmd);
   const [weekStart, setWeekStart] = useState(initialDate);
-  const [selectedWeekDay, setSelectedWeekDay] = useState(initialDate);
+  const selectedWeekDay=initialDate;
+  function selectDay(date:string){
+    if(!validDay(date))return;
+    setWeekStart(date);onChangeDate(date);
+  }
   const limited=chart.reliability.limited;
-  function openWeek(date:string){setWeekStart(date);setSelectedWeekDay(date);setMode('weekly');window.scrollTo(0,0)}
+  function openWeek(date:string){selectDay(date);setMode('weekly');window.scrollTo(0,0)}
   const weeklyPlan = useMemo(() => computeWeeklyCosmicPlan(weekStart, chart, settings), [weekStart, chart, settings]);
   const moveWeek = (delta: number) => {
     const next = delta === 0 ? todayYmd : new Date(Date.parse(weekStart) + delta * 86400000).toISOString().slice(0,10);
-    setWeekStart(next);
-    setSelectedWeekDay(next);
+    selectDay(next);
   };
 
   const activeMonth: MonthPlan = yearPlan.months[selectedMonth] || yearPlan.months[0];
@@ -158,8 +162,8 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
     {id: 'monthly', label: 'Monthly'}, {id: 'year', label: 'Yearly'},
   ] as const;
   const monthStart = year + '-' + String(selectedMonth + 1).padStart(2, '0');
-  const monthDefault = todayYmd.startsWith(monthStart) ? todayYmd : monthStart + '-01';
-  const openMonth = (index: number) => { setSelectedMonth(index); setMode('monthly'); window.scrollTo(0,0); };
+  const monthDefault = initialDate.startsWith(monthStart) ? initialDate : monthStart + '-01';
+  const openMonth = (index: number) => { changeMonth(index); setMode('monthly'); window.scrollTo(0,0); };
   const suggestion = (task: MonthPlan['suggestedTasks'][number] & { timeWindow?: string }, source: string) => {
     const exists = tasks.some(t => t.title === task.title && t.dateYmd === task.dateYmd);
     return (
@@ -193,16 +197,16 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
             onSave={(title, category, date) => {
               onAddTask(title, category, 'Flexible', date, 'Planner');
               if (mode === 'todos') { setSearchQuery(''); setTodoScope('all'); setTodoCategory('all'); }
-              if (mode === 'weekly' && weeklyPlan.days.some(d => d.dateYmd === date)) setSelectedWeekDay(date);
+              if (mode === 'weekly' && weeklyPlan.days.some(d => d.dateYmd === date)) onChangeDate(date);
             }} />
         </div>
         <div className="flex flex-wrap justify-between items-center gap-2">
           <nav aria-label="Planner views" className="astro-segments grid grid-cols-4 w-full sm:max-w-md">
             {modes.map(m => (
-              <button key={m.id} type="button" onClick={() => setMode(m.id)} aria-pressed={mode === m.id}>{m.label}</button>
+              <button key={m.id} type="button" onClick={() => {if(m.id==='weekly')setWeekStart(initialDate);setMode(m.id)}} aria-pressed={mode === m.id}>{m.label}</button>
             ))}
           </nav>
-          <button className="hidden sm:inline-flex astro-meta items-center gap-1" onClick={() => onOpenTiming(todayYmd)}><Clock size={15}/> Hourly timing</button>
+          <button className="hidden sm:inline-flex astro-meta items-center gap-1" onClick={() => onOpenTiming(initialDate)}><Clock size={15}/> Hourly timing</button>
         </div>
         {mode !== 'todos' && (
           <details className="astro-meta">
@@ -406,6 +410,7 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
 
       {mode === 'weekly' && (
         <section className="space-y-4">
+          <DateField value={initialDate} change={selectDay} label="Selected day"/>
           <div className="flex items-center justify-between gap-1">
             <button className="astro-icon" aria-label="Previous week" onClick={() => moveWeek(-7)}><ChevronLeft size={17}/></button>
             <div className="text-center">
@@ -421,7 +426,7 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               {[weeklyPlan.goldenDay, weeklyPlan.cautionDay].map((d,i) => (
-                <button key={d.dateYmd} onClick={() => setSelectedWeekDay(d.dateYmd)} className="text-left space-y-1">
+                <button key={d.dateYmd} onClick={() => onChangeDate(d.dateYmd)} className="text-left space-y-1">
                   <span className="flex gap-2 items-center text-sm font-semibold">
                     {i === 0 ? <Sparkles size={16}/> : <ShieldCheck size={16}/>}
                     {i === 0 ? 'Prioritize' : 'Review'} · {d.shortDay} {d.dayNum}
@@ -438,7 +443,7 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
               const count = tasks.filter(t => t.dateYmd === d.dateYmd && !t.done).length;
               return (
                 <button type="button" key={d.dateYmd} aria-label={d.dateYmd + ', ' + count + ' open plans'}
-                  aria-pressed={selectedWeekDay === d.dateYmd} onClick={() => setSelectedWeekDay(d.dateYmd)}
+                  aria-pressed={selectedWeekDay === d.dateYmd} onClick={() => onChangeDate(d.dateYmd)}
                   className="astro-date glass-panel">
                   <span className="text-[11px]">{d.shortDay}</span>
                   <strong className="text-base">{d.dayNum}</strong>
@@ -491,11 +496,9 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
       {(mode === 'monthly' || mode === 'year') && (
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <select className="astro-small" value={year} aria-label="Plan year" onChange={e => onChangeYear(Number(e.target.value))}>
-              {Array.from({length: 12}, (_,i) => Number(todayYmd.slice(0,4))-3+i).map(y => <option key={y}>{y}</option>)}
-            </select>
+            <YearInput label="Plan year" year={year} change={y=>onChangeDate(yearDate(initialDate,y))}/>
             {mode === 'year' && !limited && <button type="button" disabled={yearPlan.year !== year} onClick={handleAutoPlanClick} className="astro-small"><Wand2 size={14}/> Auto-plan {year}</button>}
-            {mode === 'monthly' && <select className="astro-small" value={selectedMonth} aria-label="Plan month" onChange={e => setSelectedMonth(Number(e.target.value))}>
+            {mode === 'monthly' && <select className="astro-small" value={selectedMonth} aria-label="Plan month" onChange={e => changeMonth(Number(e.target.value))}>
               {yearPlan.months.map(m => <option key={m.monthIndex} value={m.monthIndex}>{m.monthName}</option>)}
             </select>}
           </div>

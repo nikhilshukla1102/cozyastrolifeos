@@ -1,7 +1,9 @@
+import { KundaliChat } from './KundaliChat';
+import { ReadingDate } from './ReadingDate';
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
-import { Bookmark, BookOpen, Check, ChevronRight, MessageCircleQuestion, Printer, Search, NotebookPen, ArrowUpRight, Compass } from 'lucide-react';
-import { answerQuestion, questions, lifeChapters, buildLifeReport, chapters, matchChapters, readingVersion, workContexts, type Finding, type JournalEntry, type WorkContext, type Review } from '../astro/lifeReport';
+import { Bookmark, BookOpen, Check, ChevronRight, MessageCircleQuestion, Printer, NotebookPen, ArrowUpRight, Compass } from 'lucide-react';
+import { lifeChapters, buildLifeReport, chapters, readingVersion, workContexts, type Finding, type JournalEntry, type WorkContext, type Review } from '../astro/lifeReport';
 import { RASHIS } from '../astro/constants';
 import { timeNote } from '../astro/reliability';
 import type { FullChartResult } from '../astro/types';
@@ -9,7 +11,7 @@ import type { DailyWellnessLog, PlannerTask, YearAutoPlan } from '../astro/plann
 import { PlanButton } from './PlanButton';
 
 type Mode = 'Report'|'Ask'|'Journal';
-interface Props {
+export interface ReportProps {
   chart:FullChartResult; today:string; plan:YearAutoPlan; initialAsk:boolean;
   work:WorkContext; onWork:(value:WorkContext)=>void;
   journal:JournalEntry[]; setJournal:Dispatch<SetStateAction<JournalEntry[]>>;
@@ -18,13 +20,13 @@ interface Props {
   openDate:(date:string)=>void;
   openChart:()=>void;
   openSWOT:()=>void;
-  year:number; changeYear:(year:number)=>void;
+  date:string;setDate:(value:string)=>void;
 }
 
 const outcomes:Review[]=['Pending','Helpful','Partly useful','Missed','Irrelevant'];
 const fmt=(date:string)=>new Date(date+'T12:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 
-function Notes({entries,set}:{entries:JournalEntry[];set:Props['setJournal']}) {
+function Notes({entries,set}:{entries:JournalEntry[];set:ReportProps['setJournal']}) {
   function change(id:string,patch:Partial<Pick<JournalEntry,'note'|'outcome'>>) {
     set(all=>all.map(item=>item.id===id ? {...item,...patch} : item));
   }
@@ -42,8 +44,8 @@ function Notes({entries,set}:{entries:JournalEntry[];set:Props['setJournal']}) {
         <h3 className="text-xl font-display font-semibold">{s.headline}</h3>
         <p className="astro-copy">{s.summary}</p>
         <details className="astro-meta"><summary>Original reading · saved {new Date(created).toLocaleDateString()}</summary>
-          <p>{s.question} · {context} · {s.status} · v{version}</p>
-          <ul className="list-disc pl-5 my-2">{s.evidence.map(t=><li key={t}>{t}</li>)}</ul>
+          <p>{s.question} · {context==='Exploring'?'No work preference':context} · {s.status} · v{version}</p>
+          <ul className="list-disc pl-5 my-2">{s.evidence.map((t,i)=><li key={i}>{t}</li>)}</ul>
           {s.checkIns?.map(line=><p key={line}>{line}</p>)}
           <p>{s.timing}</p>{s.changes.map(e=><p key={e.iso+e.title}>{e.date} · {e.time} · {e.title}</p>)}
           <p>{s.caution}</p><p>{s.action}</p>
@@ -81,25 +83,20 @@ function PrintReport({readings,chart,label,zone}:{readings:Finding[];chart:FullC
   </section>,document.body);
 }
 
-export function LifeReportView({chart,today,plan,initialAsk,work,onWork,journal,setJournal,tasks,wellnessMap,onAdd,openDate,openChart,openSWOT,year,changeYear}:Props) {
+export function LifeReportView(props:ReportProps) {
+  const {chart,today,plan,initialAsk,work,onWork,journal,setJournal,tasks,wellnessMap,onAdd,openDate,openChart,openSWOT,date,setDate}=props;
+  const year=+date.slice(0,4);
   const [mode,setMode]=useState<Mode>(initialAsk?'Ask':'Report');
+  const [yearMode,setYearMode]=useState(false);
   const [selected,select]=useState('career');
-  const [query,setQuery]=useState('');
-  const [ask,setAsk]=useState('');
-  const [date,setDate]=useState(year===Number(today.slice(0,4)) ? today : year+'-01-01');
   const readings=useMemo(()=>buildLifeReport(chart,date,plan,work,{wellnessMap,tasks}),[chart,date,plan,work,wellnessMap,tasks]);
   const place=chart.profile.planningPlace??chart.profile;
   const zone=place.timezoneId;
   const ready=year===plan.year && date.startsWith(year+'-');
-  const answer=matchChapters(ask);
-  const chapter=readings.find(x=>x.id===(mode==='Ask'?answer[0]?.id:selected)) ?? readings[0];
-  const r=useMemo(()=>mode==='Ask' && answer.length===1 ? answerQuestion(ask,chapter,chart,plan) : chapter,[mode,ask,answer.length,chapter,chart,plan]);
+  const r=readings.find(x=>x.id===selected)??readings[0];
   const lifetime=useMemo(()=>lifeChapters(chart),[chart]);
   const saved=journal.some(j=>j.snapshot.id===r.id && j.context===work && j.zone===zone && j.version===readingVersion && JSON.stringify(j.snapshot)===JSON.stringify(r));
   const label=chart.reliability.limited ? 'Stable signs only' : RASHIS[chart.ascendantSignIndex].name+' rising · '+chart.planets.find(p=>p.id==='Moon')!.signName+' Moon';
-  const chooseQuestion=(q:string)=>{setQuery(q);setAsk(q)};
-  const choices=ask && answer.length>1?answer:chapters;
-  const yearNow=Number(today.slice(0,4));
   function save(){
     if(saved)return;
     const entry:JournalEntry={id:crypto.randomUUID?.() ?? 'entry-'+Date.now(),version:readingVersion,created:new Date().toISOString(),
@@ -126,34 +123,16 @@ export function LifeReportView({chart,today,plan,initialAsk,work,onWork,journal,
     </section>}
     <nav aria-label="Reading views" className="astro-segments grid grid-cols-3 max-w-xl">
       {(['Report','Ask','Journal'] as const).map((v,i)=>{const Icon=[BookOpen,MessageCircleQuestion,NotebookPen][i];
-        return <button type="button" key={v} aria-pressed={mode===v} onClick={()=>setMode(v)} className="flex items-center justify-center gap-1.5"><Icon size={14}/>{v}</button>})}
+        return <button type="button" key={v} aria-pressed={mode===v} onClick={()=>{setMode(v);setYearMode(false)}} className="flex items-center justify-center gap-1.5"><Icon size={14}/>{v}</button>})}
     </nav>
-    {mode==='Journal'? <Notes entries={journal} set={setJournal}/> : <>
-      <div className="flex gap-2 items-center justify-between flex-wrap">
-        <label className="astro-meta flex items-center gap-2">Reading date
-          <input className="astro-small min-w-0" type="date" min={yearNow-3+'-01-01'} max={yearNow+8+'-12-31'} value={date}
-            onChange={e=>{const day=e.target.value;if(day && e.target.validity.valid){setDate(day);changeYear(Number(day.slice(0,4)))}}}/>
-        </label>
-        {date!==today && <button className="astro-small" onClick={()=>{setDate(today);changeYear(yearNow)}}>Use today</button>}
-        <span className="astro-meta">{zone}</span>
-      </div>
-      {mode==='Ask' && <div className="glass-panel astro-card">
-        <h3 className="font-display text-xl font-semibold">Ask my Kundali</h3>
-        <form className="flex gap-2" onSubmit={e=>{e.preventDefault();setAsk(query.trim())}}>
-          <input aria-label="Kundali question" className="reading-field flex-1 min-w-0" maxLength={200} value={query} placeholder="Ask about work, love or study…" onChange={e=>{setQuery(e.target.value);setAsk('')}}/>
-          <button aria-label="Find answer" type="submit" className="astro-button"><Search size={17}/></button>
-        </form>
-        <p role="status" className="astro-meta">{!ask?'Private topic search. Choose a question or type your own to find the closest chart reading.':answer.length>1?'Several topics fit. Choose a question below.':!answer.length?'I couldn’t match that to a supported topic. Try one of these questions.':'Matched topic · '+r.title}</p>
-        {(!ask || answer.length!==1) && <div className="grid sm:grid-cols-2 gap-2">
-          {!ask && questions.map(q=><button key={q} className="reading-choice" onClick={()=>chooseQuestion(q)}>{q}<ChevronRight size={15}/></button>)}
-          {choices.map(c=><button key={c.id} className="reading-choice" onClick={()=>chooseQuestion(c.question)}>{c.question}<ChevronRight size={15}/></button>)}
-        </div>}
-      </div>}
-      {mode==='Report' && <label className="lg:hidden block astro-kicker">Explore a chapter
+    {mode==='Journal'? <Notes entries={journal} set={setJournal}/> : mode==='Ask'? <KundaliChat {...props} initialTopic={selected} yearMode={yearMode}/> : <>
+      <ReadingDate day={date} change={setDate} zone={zone} today={today}/>
+      <button type="button" className="reading-choice" onClick={()=>{setYearMode(true);setMode('Ask')}}>Full {year} reading · {r.title} <ChevronRight size={15}/></button>
+      {mode==='Report' && <label className="lg:hidden block astro-kicker">Choose a life area
         <select value={selected} className="reading-field mt-1" onChange={e=>select(e.target.value)}>{chapters.map((ch,i)=><option key={ch.id} value={ch.id}>{i+1}. {ch.title}</option>)}</select>
       </label>}
       {!ready ? <p role="status" className="astro-card glass-panel">Calculating transits for {year}…</p> :
-        (mode==='Report' || answer.length===1) && <div className={mode==='Report'?'grid lg:grid-cols-[15rem_minmax(0,1fr)] items-start gap-4':'max-w-4xl mx-auto'}>
+        <div className="grid lg:grid-cols-[15rem_minmax(0,1fr)] items-start gap-4">
           {mode==='Report' && <nav className="hidden lg:grid gap-1 glass-panel p-3 rounded-3xl" aria-label="Report chapters">
             {chapters.map((ch,i)=><button type="button" key={ch.id} aria-pressed={selected===ch.id} className="reading-choice" onClick={()=>select(ch.id)}>
               <span><small className="opacity-65 mr-2 font-mono">{String(i+1).padStart(2,'0')}</small>{ch.title}</span>
@@ -173,7 +152,7 @@ export function LifeReportView({chart,today,plan,initialAsk,work,onWork,journal,
                 <p className="astro-meta">These details stay out of the printed report.</p>
               </aside>}
               {r.id==='career' && <label className="astro-meta">Your work situation · optional
-                <select className="reading-field mt-1" value={work} onChange={e=>onWork(e.target.value as WorkContext)}>{workContexts.map(w=><option key={w}>{w}</option>)}</select>
+                <select className="reading-field mt-1" value={work} onChange={e=>onWork(e.target.value as WorkContext)}>{workContexts.map(w=><option key={w} value={w}>{w==='Exploring'?'No preference':w}</option>)}</select>
               </label>}
               <div className="border-t pt-3 border-[var(--border-hairline)]">
                 <h4 className="astro-kicker">A counterpoint</h4>
@@ -222,6 +201,6 @@ export function LifeReportView({chart,today,plan,initialAsk,work,onWork,journal,
         <p className="mt-2">Supported means two or more factors agree across periods, transits and divisional charts, without a flagged conflict. Mixed means fewer agree or a caution is present. Shadbala strength is estimated. These traditional interpretations are prompts for reflection. The labels do not express odds of future events.</p>
       </details>
     </>}
-    {ready && <PrintReport readings={readings} chart={chart} label={label} zone={zone}/>}
+    {ready && mode==='Report' && <PrintReport readings={readings} chart={chart} label={label} zone={zone}/>}
   </div>;
 }

@@ -5,18 +5,21 @@ import type { CalculationSettings, DashaNode, FullChartResult } from '../astro/t
 
 interface DashaViewProps {
   chart: FullChartResult;
+  day:string;
   settings: CalculationSettings;
   onUpdateSettings: (patch: Partial<CalculationSettings>) => void;
 }
 
 
 
-export const DashaView: React.FC<DashaViewProps> = ({ chart, settings, onUpdateSettings }) => {
+export const DashaView: React.FC<DashaViewProps> = ({ chart,day, settings, onUpdateSettings }) => {
   const clock=planningClock(chart.profile);
+  const asOf=clock.noon(day).toISOString();
+  const includes=(d:DashaNode)=>d.startDate<=asOf&&asOf<d.endDate;
   const fmtDate = (iso:string)=>clock.localDate(new Date(iso));
   const [system, setSystem] = useState<'vimshottari' | 'yogini' | 'chara'>('vimshottari');
   const [expandedL1, setExpandedL1] = useState<string | null>(() => {
-    const active = chart.vimshottariDashas.find((d) => d.isCurrent);
+    const active = chart.vimshottariDashas.find(includes);
     return active ? `${active.system}-${active.lord}-${active.startDate}` : null;
   });
   const [expandedL2, setExpandedL2] = useState<string | null>(null);
@@ -28,12 +31,12 @@ export const DashaView: React.FC<DashaViewProps> = ({ chart, settings, onUpdateS
         ? chart.yoginiDashas
         : chart.charaDashas;
 
-  const currentMaha = list.find((d) => d.isCurrent);
-  const currentAntar = currentMaha?.children?.find((d) => d.isCurrent);
-  const currentPratyantar = currentAntar?.children?.find((d) => d.isCurrent);
+  const currentMaha = list.find(includes);
+  const currentAntar = currentMaha?.children?.find(includes);
+  const currentPratyantar = currentAntar?.children?.find(includes);
 
   const progressPct = (node: DashaNode) => {
-    const now = Date.now();
+    const now = Date.parse(asOf);
     const s = new Date(node.startDate).getTime();
     const e = new Date(node.endDate).getTime();
     if (now <= s) return 0;
@@ -41,8 +44,10 @@ export const DashaView: React.FC<DashaViewProps> = ({ chart, settings, onUpdateS
     return Math.round(((now - s) / Math.max(1, e - s)) * 100);
   };
 
+  if(chart.reliability.approximate)return <div className="astro-card glass-panel">A recorded birth time is needed for dasha boundaries. Update Birth time in Preferences.</div>;
   return (
     <div className="space-y-6">
+      {!currentMaha&&<p className="astro-card glass-panel">This date is outside the calculated {system} periods.</p>}
       {/* Header Controls */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
         <div>
@@ -55,7 +60,7 @@ export const DashaView: React.FC<DashaViewProps> = ({ chart, settings, onUpdateS
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center p-1 rounded-full bg-[#EFEAE0] dark:bg-[#282235] border border-[var(--border-hairline)]">
+          <div className="inline-flex flex-wrap items-center p-1 rounded-2xl bg-[#EFEAE0] dark:bg-[#282235] border border-[var(--border-hairline)]">
             {([
               { id: 'vimshottari', label: 'Vimshottari (120y)' },
               { id: 'chara', label: 'Jaimini Chara' },
@@ -115,7 +120,7 @@ export const DashaView: React.FC<DashaViewProps> = ({ chart, settings, onUpdateS
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
               <p className="text-xs font-medium text-[#5A4B85] dark:text-[#C5B6ED]">
-                Current {system === 'vimshottari' ? 'Vimshottari' : system === 'yogini' ? 'Yogini' : 'Chara'} Chapter
+                {day} · {system === 'vimshottari' ? 'Vimshottari' : system === 'yogini' ? 'Yogini' : 'Chara'} Chapter
               </p>
               <p className="text-2xl font-display font-semibold text-[#26211D] dark:text-[#F3EEE7] mt-0.5">
                 {currentMaha.lord}
@@ -150,7 +155,7 @@ export const DashaView: React.FC<DashaViewProps> = ({ chart, settings, onUpdateS
                 onClick={() => setExpandedL1(isOpen ? null : key1)}
                 aria-expanded={isOpen}
                 className={`w-full text-left px-6 py-4 flex items-center justify-between gap-4 hover:bg-[#F7F4EE]/80 dark:hover:bg-white/5 transition-colors cursor-pointer ${
-                  maha.isCurrent ? 'bg-[#F0ECF5]/70 dark:bg-[#272038]/70' : ''
+                  includes(maha) ? 'bg-[#F0ECF5]/70 dark:bg-[#272038]/70' : ''
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -163,9 +168,9 @@ export const DashaView: React.FC<DashaViewProps> = ({ chart, settings, onUpdateS
                     <span className="font-semibold text-sm text-[#26211D] dark:text-[#F3EEE7]">
                       {maha.lord} Chapter
                     </span>
-                    {maha.isCurrent && (
+                    {includes(maha) && (
                       <span className="ml-2 text-xs font-medium text-[#5A4B85] dark:text-[#C5B6ED]">
-                        · Happening now
+                        · On this date
                       </span>
                     )}
                   </div>
@@ -178,7 +183,7 @@ export const DashaView: React.FC<DashaViewProps> = ({ chart, settings, onUpdateS
                 </div>
               </button>
 
-              {maha.isCurrent && (
+              {includes(maha) && (
                 <div className="h-1 bg-black/5 dark:bg-white/5">
                   <div className="h-full bg-[#3D325A] dark:bg-[#C5B6ED]" style={{ width: `${pct}%` }} />
                 </div>
@@ -196,9 +201,9 @@ export const DashaView: React.FC<DashaViewProps> = ({ chart, settings, onUpdateS
                           onClick={() => setExpandedL2(openL2 ? null : key2)}
                           className="w-full flex items-center justify-between gap-3 text-left text-xs hover:text-[#3D325A] dark:hover:text-[#E0B46E] transition-colors cursor-pointer"
                         >
-                          <span className={`font-medium ${antar.isCurrent ? 'text-[#5A4B85] dark:text-[#E0B46E]' : 'text-[#584E45] dark:text-[#CEC5BB]'}`}>
+                          <span className={`font-medium ${includes(antar) ? 'text-[#5A4B85] dark:text-[#E0B46E]' : 'text-[#584E45] dark:text-[#CEC5BB]'}`}>
                             {antar.children && antar.children.length > 0 ? (openL2 ? '▾ ' : '▸ ') : ''}
-                            {antar.lord} Sub-chapter{antar.isCurrent ? ' · Now' : ''}
+                            {antar.lord} Sub-chapter{includes(antar) ? ' · Selected' : ''}
                           </span>
                           <span className="font-mono text-[#7C7166] dark:text-[#A1968C]">
                             {fmtDate(antar.startDate)} – {fmtDate(antar.endDate)}
@@ -211,7 +216,7 @@ export const DashaView: React.FC<DashaViewProps> = ({ chart, settings, onUpdateS
                               <div
                                 key={`${key2}-${p.lord}`}
                                 className={`px-3 py-2 rounded-2xl border text-[11px] font-mono ${
-                                  p.isCurrent
+                                  includes(p)
                                     ? 'border-[#3D325A]/40 dark:border-[#E0B46E]/60 bg-[#F0ECF5] dark:bg-[#2A231E] text-[#3D325A] dark:text-[#E0B46E]'
                                     : 'border-[var(--border-hairline)] bg-[#FFFDF9] dark:bg-[#1F1B29] text-[#584E45] dark:text-[#CEC5BB]'
                                 }`}

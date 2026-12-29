@@ -10,11 +10,12 @@ import { PlanetEmblem } from './PlanetEmblem';
 
 interface PanchangViewProps {
   activeProfile: BirthProfile;
+  dateYmd:string;
+  setDateYmd:(d:string)=>void;
   settings: CalculationSettings;
 }
 
-export const PanchangView: React.FC<PanchangViewProps> = ({ activeProfile, settings }) => {
-  const [dateYmd, setDateYmd] = useState(() => planningClock(activeProfile).localDate(new Date()));
+export const PanchangView: React.FC<PanchangViewProps> = ({ activeProfile, settings,dateYmd,setDateYmd }) => {
   const [selectedCityIdx, setSelectedCityIdx] = useState(-1);
   const planningPlace = activeProfile.planningPlace ?? activeProfile;
   const city = DEFAULT_CITIES[selectedCityIdx];
@@ -46,7 +47,7 @@ export const PanchangView: React.FC<PanchangViewProps> = ({ activeProfile, setti
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
         <div>
           <h2 className="text-3xl font-display font-semibold text-[#26211D] dark:text-[#F3EEE7]">
-            Today’s Sky Almanac (Panchang)
+            Sky Almanac (Panchang)
           </h2>
           <p className="text-sm text-[#584E45] dark:text-[#CEC5BB] mt-1">
             Sunrise, lunar phase, auspicious hours, and local noon planetary positions for {loc.placeName}.
@@ -158,7 +159,7 @@ export const PanchangView: React.FC<PanchangViewProps> = ({ activeProfile, setti
       <section className="space-y-4">
         <div className="flex items-baseline justify-between px-1">
           <h3 className="text-2xl font-display font-semibold text-[#26211D] dark:text-[#F3EEE7]">
-            Where Planets Are Today · {dateYmd}
+            Planet positions · {dateYmd}
           </h3>
           <span className="text-xs font-mono text-[#7C7166] dark:text-[#A1968C]">
             Ayanamsa: {formatDms(transits.ayanamsaDegrees)}

@@ -1,10 +1,12 @@
+import { ReadingDate } from './components/ReadingDate';
+import { validDay } from './astro/readingRequest';
 import { LifeReportView } from './components/LifeReportView';
 import { ReadingPreferences, RestoreProfile } from './components/ReadingPreferences';
 import { timeNote } from './astro/reliability';
 import type { PlannerData } from './useProfilePlanner';
 import { ProfileProgress } from './components/ProfileProgress';
 import { SwotView } from './components/SwotView';
-import { planningClock } from './astro/chartGuidance';
+import { planningClock,periodAt } from './astro/chartGuidance';
 import { useProfilePlanner } from './useProfilePlanner';
 import { useYearPlan } from './useYearPlan';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -181,9 +183,10 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
 
   // Productivity & cosmic timing state
-  const [selectedDate, setSelectedDate] = useState<string>(() => getLocalTodayYmd());
+  const [selectedDate, setDay] = useState<string>(() => getLocalTodayYmd());
+  const setSelectedDate=(value:string)=>{if(validDay(value))setDay(value)};
   const [scheduleGoal, setScheduleGoal] = useState<CosmicGoal>('money');
-  const [plannerYear, setPlannerYear] = useState(() => new Date().getFullYear());
+  const plannerYear=Number(selectedDate.slice(0,4));
   const activeProfile = profiles.find(p => p.id === activeProfileId) || profiles[0] || null;
   const {
     tasks, setTasks, wellnessMap, setWellnessMap, customHabits, setCustomHabits,
@@ -243,9 +246,10 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [showTransits, primaryTab, universeTab]);
   const timingChart = setupStep === 0 ? null : chart;
+  const readingInstant=useMemo(()=>timingChart?planningClock(timingChart.profile).noon(selectedDate):new Date(),[timingChart,selectedDate]);
   const liveTransits = useMemo(
-    () => timingChart ? computeTransits(new Date(transitMinute), settings, timingChart.ascendantSignIndex) : null,
-    [settings, timingChart, transitMinute]
+    () => timingChart ? computeTransits(selectedDate===todayYmd?new Date(transitMinute):readingInstant, settings, timingChart.ascendantSignIndex) : null,
+    [settings,timingChart,transitMinute,todayYmd,selectedDate,readingInstant]
   );
   const todaySchedule = useMemo(
     () => timingChart ? computeDayCosmicSchedule(todayYmd, timingChart, settings, scheduleGoal) : null,
@@ -305,7 +309,6 @@ export default function App() {
     const localDate = planningClock(profile).localDate(new Date());
     setInitialAsk(false);
     setActiveProfileId(profile.id);
-    setPlannerYear(Number(localDate.slice(0, 4)));
     setSelectedDate(localDate);
     setPlannerMode('todos');
     setToast(null);
@@ -316,7 +319,7 @@ export default function App() {
     setHasEnteredWorkspace(true);setPrimaryTab('today');window.scrollTo(0,0);
   }
   function openReport(ask=false) {
-    setInitialAsk(ask);setPlannerYear(Number(todayYmd.slice(0,4)));
+    setInitialAsk(ask);
     setUniverseTab('report');setPrimaryTab('universe');window.scrollTo(0,0);
   }
   const handleSelectProfileAndEnter = (profileId: string) => {
@@ -752,13 +755,13 @@ export default function App() {
 
         {primaryTab === 'planner' && (
           <PlannerHubView
-            initialMode={plannerMode} initialDate={plannerMode==='weekly'?selectedDate:todayYmd}
+            initialMode={plannerMode} initialDate={selectedDate}
             chart={chart}
             settings={settings}
             todayYmd={todayYmd}
             yearPlan={yearPlan}
             year={plannerYear}
-            onChangeYear={setPlannerYear}
+            onChangeDate={setSelectedDate}
             tasks={tasks}
             onAddTask={(title, category, timeWindow, dateYmd, source) =>
               handleAddTask(title, category, timeWindow, dateYmd, source)
@@ -787,12 +790,12 @@ export default function App() {
           />
         )}
 
-        {primaryTab === 'wealth' && (limited || !chart.reliability.stableDivisions.includes('D2')) && <div className="astro-card glass-panel"><h2 className="font-display text-xl font-semibold">Birth time needed</h2><p>We can’t reliably compare career and money paths across your birth time range.</p><button className="astro-small" onClick={()=>openReport()}>Explore stable chart factors</button></div>}
+        {primaryTab === 'wealth' && (limited || !chart.reliability.stableDivisions.includes('D2')) && <div className="astro-card glass-panel"><h2 className="font-display text-xl font-semibold">Birth time needed</h2><p>We can’t reliably compare career and money paths across your birth time range.</p><button className="astro-small" onClick={()=>openReport()}>See stable chart factors</button></div>}
         {primaryTab === 'wealth' && !limited && chart.reliability.stableDivisions.includes('D2') && (
           <WealthDirectionView
             wealth={wealthReport}
             year={yearPlan.year}
-            todayYmd={todayYmd}
+            todayYmd={selectedDate}
             onAddTask={(title, category, timeWindow, dateYmd, source) =>
               handleAddTask(title, category, timeWindow, dateYmd, source)
             }
@@ -833,13 +836,17 @@ export default function App() {
               </div>
             </div>
 
+            {['dashas','charts','swot'].includes(universeTab)&&<div className="glass-panel rounded-2xl p-3 mb-4">
+              <ReadingDate day={selectedDate} today={todayYmd} change={setSelectedDate} zone={(activeProfile.planningPlace??activeProfile).timezoneId}/>
+              {universeTab==='charts'&&<p className="astro-meta mt-1">Birth placements stay fixed · Transits {selectedDate===todayYmd?'live':'at local noon'}</p>}
+            </div>}
             {universeTab === 'report' && <LifeReportView key={String(initialAsk)} chart={chart} today={todayYmd} plan={yearPlan} initialAsk={initialAsk}
               wellnessMap={wellnessMap} work={data.work} onWork={setWork} journal={data.journal} setJournal={setJournal} tasks={tasks} onAdd={handleAddTask}
               openChart={openMyCharts} openSWOT={()=>{setUniverseTab('swot');window.scrollTo(0,0)}}
-              openDate={date=>{setPlannerYear(Number(date.slice(0,4)));setSelectedDate(date);setPlannerMode('weekly');setPrimaryTab('planner');window.scrollTo(0,0)}}
-              year={plannerYear} changeYear={setPlannerYear}/>}
+              openDate={date=>{setSelectedDate(date);setPlannerMode('weekly');setPrimaryTab('planner');window.scrollTo(0,0)}}
+              date={selectedDate} setDate={setSelectedDate}/>}
             {universeTab === 'swot' && (limited || !chart.reliability.stableDivisions.includes('D9')) && <p className="astro-card glass-panel">The house-based SWOT comparison needs a more precise birth time. Open Life report for stable factors.</p>}
-            {universeTab === 'swot' && !limited && chart.reliability.stableDivisions.includes('D9') && <SwotView chart={chart} today={todayYmd} tasks={tasks} onAdd={handleAddTask} />}
+            {universeTab === 'swot' && !limited && chart.reliability.stableDivisions.includes('D9') && <SwotView chart={chart} today={selectedDate} tasks={tasks} onAdd={handleAddTask} />}
             {universeTab === 'sky' && (
               <div className="space-y-8">
                 {/* Observatory Hero Plate + Big Three */}
@@ -1185,7 +1192,7 @@ export default function App() {
                         <div className="astro-meta pt-2 border-t border-[var(--border-hairline)] space-y-1">
                           <p><strong>Natal D1</strong> · {selectedPlanet.nakshatra.name}, pada {selectedPlanet.nakshatra.pada} · ruled by {selectedPlanet.nakshatra.lord}{selectedPlanet.isCombust && ' · combust'}</p>
                           {selectedStrength && <p>Shadbala · {selectedStrength.rupas.toFixed(2)} of {selectedStrength.requiredRupas.toFixed(2)} required rupas · {selectedStrength.status}</p>}
-                          {todaySchedule.reading.period.lords.includes(selectedPlanet.id) && <p>Active in today’s period · {todaySchedule.reading.period.label}</p>}
+                          {periodAt(chart,readingInstant).lords.includes(selectedPlanet.id) && <p>Active on {selectedDate} · {periodAt(chart,readingInstant).label}</p>}
                           {!!selectedYogas?.length && <details>
                             <summary>Related yogas ({selectedYogas.length})</summary>
                             <ul className="space-y-2 mt-2">{selectedYogas.map(y => <li key={y.id}><strong>{y.name}</strong> · {y.conditionsMet[0] || y.explanation}</li>)}</ul>
@@ -1266,14 +1273,14 @@ export default function App() {
             )}
 
             {universeTab === 'dashas' && (
-              <DashaView
-                chart={chart}
+              <DashaView key={selectedDate}
+                day={selectedDate} chart={chart}
                 settings={settings}
                 onUpdateSettings={handleUpdateSettings}
               />
             )}
             {universeTab === 'panchang' && (
-              <PanchangView activeProfile={activeProfile} settings={settings} />
+              <PanchangView dateYmd={selectedDate} setDateYmd={setSelectedDate} activeProfile={activeProfile} settings={settings} />
             )}
             {universeTab === 'strengths' && <StrengthsYogasView chart={chart} />}
             {universeTab === 'matching' && (
