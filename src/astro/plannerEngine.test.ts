@@ -106,7 +106,7 @@ test('MonthPlan includes honest distanceFrom warnings and execution gap yields a
   assert.ok(step.includes('10 minutes'));
 });
 
-test('computeCareerPathVerdict returns one clear #1 winner across job, business, and profession', () => {
+test('computeCareerPathVerdict compares chart evidence across job, business, and profession', () => {
   const chart = computeFullChart(SAMPLE_PROFILES[0], DEFAULT_SETTINGS);
   const plan = computeYearAutoPlan(2027, chart, DEFAULT_SETTINGS);
   const verdict = computeCareerPathVerdict(chart);
@@ -117,9 +117,9 @@ test('computeCareerPathVerdict returns one clear #1 winner across job, business,
   assert.ok(ids.has('job') && ids.has('business') && ids.has('profession'));
   assert.ok(verdict.modes[0].score >= verdict.modes[1].score);
   assert.ok(verdict.modes[1].score >= verdict.modes[2].score);
-  for (const m of verdict.modes) {
-    assert.ok(m.score >= 44 && m.score <= 94, `Expected bounded score, got ${m.score}`);
-  }
+  assert.equal(verdict.close,verdict.modes[0].score - verdict.modes[1].score <= 6);
+  assert.ok(verdict.modes.every(m=>Number.isFinite(m.score)));
+  assert.ok(!verdict.winningHeadline.includes('%'));
   assert.equal(verdict.winningMode, verdict.modes[0].id);
   assert.ok(verdict.bestRoles.length >= 2);
   assert.ok(verdict.avoidInCareer.length >= 2);

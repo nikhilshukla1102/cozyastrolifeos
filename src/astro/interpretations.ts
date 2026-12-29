@@ -2,6 +2,7 @@ import { RASHIS } from './constants';
 import type {
   DashaNode,
   InterpretationItem,
+  FullChartResult,
   PlanetPosition,
   ShadbalaEntry,
   YogaRuleResult,
@@ -16,7 +17,8 @@ export function buildInterpretations(
   planets: PlanetPosition[],
   shadbala: ShadbalaEntry[],
   yogas: YogaRuleResult[],
-  vimshottari: DashaNode[]
+  vimshottari: DashaNode[],
+  divisions: FullChartResult['divisionalCharts']
 ): InterpretationItem[] {
   const byId = new Map<string, PlanetPosition>();
   for (const p of planets) byId.set(p.id, p);
@@ -32,6 +34,10 @@ export function buildInterpretations(
   const strongPlanets = shadbala.filter((s) => s.status === 'Strong').map((s) => s.planet);
 
   const items: InterpretationItem[] = [];
+  const placement = (code: 'D10' | 'D9', id: PlanetPosition['id']) => {
+    const p = divisions[code].placements.find(entry => entry.id === id)!;
+    return `${code} · ${id} in ${p.signName}, H${p.houseNumber}`;
+  };
 
   // 1. Personality & Lagna synthesis
   items.push({
@@ -77,13 +83,14 @@ export function buildInterpretations(
           : ''
     }`,
     triggeredBy: [
+      placement('D10', tenthSign.lord),
       `10th Sign: ${tenthSign.name} (${tenthSign.lord})`,
       ...(tenthLord ? [`10th lord ${tenthLord.name} in H${tenthLord.houseNumber}`] : []),
       ...tenthOccupants.map((p) => `${p.name} in H10`),
     ],
     supportingFactors: [
-      ...(yogas.some((y) => y.id === 'dharma-karmadhipati') ? ['Dharma-Karmadhipati Raja Yoga active.'] : []),
-      ...(yogas.some((y) => y.category === 'Mahapurusha') ? ['Pancha Mahapurusha Yoga strengthens vocational visibility.'] : []),
+      ...(yogas.some((y) => y.present && y.strength !== 'Cancelled' && y.id === 'dharma-karmadhipati') ? ['Dharma-Karmadhipati Raja Yoga active.'] : []),
+      ...(yogas.some((y) => y.present && y.strength !== 'Cancelled' && y.category === 'Mahapurusha') ? ['Pancha Mahapurusha Yoga strengthens vocational visibility.'] : []),
       ...(saturn.houseNumber === 10 || sun.houseNumber === 10 ? ['Classical Dig Bala / career karaka occupies 10th.'] : []),
     ],
     conflictingFactors: [
@@ -102,6 +109,7 @@ export function buildInterpretations(
     title: `Partnership Themes in ${seventhSign.name} (${seventhSign.sanskrit})`,
     summary: `The 7th house axis is governed by ${seventhSign.lord} with Venus placed in ${venus.signName} (house ${venus.houseNumber}). Mutual respect, communication, and balance between independence and commitment shape long-term partnerships.`,
     triggeredBy: [
+      placement('D9','Venus'),
       `7th Sign: ${seventhSign.name} (${seventhSign.lord})`,
       ...(seventhLord ? [`7th lord ${seventhLord.name} in H${seventhLord.houseNumber}`] : []),
       `Venus in ${venus.signName} (H${venus.houseNumber})`,
@@ -111,7 +119,7 @@ export function buildInterpretations(
       ...(jupiter.houseNumber === 7 ? ['Jupiter’s placement supports wisdom and generosity in partnership.'] : []),
     ],
     conflictingFactors: [
-      ...(yogas.some((y) => y.id === 'manglik-dosha' && y.strength !== 'Cancelled')
+      ...(yogas.some((y) => y.present && y.strength !== 'Cancelled' && y.id === 'manglik-dosha')
         ? ['Manglik Dosha flag warrants balanced mutual chart evaluation (never fatalistic).']
         : []),
     ],
@@ -153,7 +161,7 @@ export function buildInterpretations(
       `Jupiter: ${jupiter.signName} (${jupiter.dignity})`,
     ],
     supportingFactors: [
-      ...(yogas.some((y) => y.category === 'Dhana') ? ['Dhana combination present (Chandra-Mangala / wealth yoga).'] : []),
+      ...(yogas.some((y) => y.present && y.strength !== 'Cancelled' && y.category === 'Dhana') ? ['Dhana combination present (Chandra-Mangala / wealth yoga).'] : []),
     ],
     conflictingFactors: ['Traditional wealth combinations do not constitute financial advice or guaranteed outcomes.'],
     traditionalRule: 'BPHS Ch. 42 (Dhana Yogas)',

@@ -5,7 +5,8 @@ import type { PlannerTask } from './plannerTypes';
 
 // Calendar dates and phase events belong to the profile's location, even when the
 // browser is somewhere else or the birth and planning dates have different DST.
-export function planningClock(profile: BirthProfile) {
+export function planningClock(birth: BirthProfile) {
+  const profile = birth.planningPlace ?? birth;
   let formatter: Intl.DateTimeFormat | undefined;
   try {
     if (profile.timezoneId && profile.timezoneId !== 'Manual') {
@@ -34,13 +35,13 @@ export function planningClock(profile: BirthProfile) {
 export function periodAt(chart: FullChartResult, date: Date) {
   const iso = date.toISOString();
   const contains = (node: {startDate: string; endDate: string}) => node.startDate <= iso && iso < node.endDate;
-  const major = chart.vimshottariDashas.find(contains);
+  const major = chart.reliability.approximate ? undefined : chart.vimshottariDashas.find(contains);
   const sub = major?.children?.find(contains);
   const minor = sub?.children?.find(contains);
   const lords = [major, sub, minor].flatMap(p => p ? [p.lord] : []);
   return {
     maha: major?.lord ?? '—', antar: sub?.lord ?? '—',
-    label: lords.length ? lords.join(' / ') : 'Outside calculated dasha range',
+    label: lords.length ? lords.join(' / ') : chart.reliability.approximate ? 'Timing withheld · birth time uncertain' : 'Outside calculated dasha range',
     lords,
   };
 }
@@ -110,11 +111,22 @@ export function chartReading(chart: FullChartResult, transits: PlanetPosition[],
   const lord = natal.find(p => p.id === lordId)!;
   const strength = chart.shadbala.find(s => s.planet === lordId)!;
   const support = chart.ashtakavarga.sarva[moon.signIndex];
+  if (chart.reliability.limited) {
+    // The day may be organized around the sky, never the assumed noon houses.
+    const theme = houses[moon.signIndex+1];
+    const note = `The Moon is in ${moon.signName} at local noon. House and period predictions are omitted because the birth time is uncertain.`;
+    const stable = natal.filter(p=>chart.reliability.stableSigns.includes(p.id) && p.signIndex === moon.signIndex);
+    const reason = `${moon.signName} Moon` + (stable.length ? ' · same sign as natal '+stable.map(p=>p.id).join(', ') : ' · general reflection');
+    return {topic: theme.topic, category: theme.category, house:0, ruler:lordId, action:theme.review, caution:theme.caution,
+      interpretation: note, evidence:[reason,note],reason,period,priority:3,focus:3,
+      scores:{money:3,career:3,health:3,relationships:3},
+      scoreDetails:{money:note,career:note,relationships:note,health:note}};
+  }
   const moonDistance = 1 + (moon.signIndex - birthMoon.signIndex + 12) % 12;
   const contacts = natal.map(p => ({ p, distance: Math.abs(signedDelta(moon.siderealLongitude, p.siderealLongitude)) }))
     .sort((a,b) => a.distance - b.distance);
   const closest = contacts[0];
-  const close = closest.distance <= 4;
+  const close = !chart.reliability.approximate && closest.distance <= 4;
   const periodLink = period.lords.find(id => id === lordId || natal.some(p => p.id === id && p.signIndex === moon.signIndex));
   const edge = moon.degreeInSign >= 27.5;
   const pressure = close && ['Mars','Saturn','Rahu','Ketu'].includes(closest.p.id);
@@ -151,29 +163,39 @@ export function chartReading(chart: FullChartResult, transits: PlanetPosition[],
     'Set aside a time for a routine you want to keep.', 'Make the next repetition of a habit easier to start.');
   const scores = { money: money.score, career: career.score, relationships: relationships.score, health: health.score };
   const scoreDetails = { money: money.detail, career: career.detail, relationships: relationships.detail, health: health.detail };
-  const theme = houses[moon.houseNumber];
+  // Prefer the natal house of a close contact or an active period planet
+  // when that planet is also activated by the day's sky.
+  const active = period.lords.map(id=>natal.find(p=>p.id===id)!).filter(Boolean);
+  const anchor = (close && !chart.reliability.approximate ? closest.p : undefined) ??
+    active.find(p => p.signIndex === moon.signIndex || p.id === lordId) ??
+    active.find(p => driver(p.id as ClassicalPlanetId).houseNumber === moon.houseNumber) ??
+    active[0] ?? lord;
+  const lead = close || periodLink || edge || !active.length ? anchor.houseNumber : moon.houseNumber;
+  const theme = houses[lead];
   const linked = close ? talent[closest.p.id as ClassicalPlanetId] : null;
   const review = base < 2.85 || edge || pressure;
-  const action = review ? theme.review : close || periodLink ? focusedActions[moon.houseNumber] : theme.start;
+  const action = review ? theme.review : close || periodLink ? focusedActions[lead] : theme.start;
   const caution = linked && pressure ? linked[1] : theme.caution;
-  const natalDetail = `H${moon.houseNumber} is ruled by ${lordId}. Your natal ${place(lord)} has a strength ratio of ${strength.strengthRatio.toFixed(2)}× (${lord.dignity.toLowerCase()}).`;
+  const natalDetail = `H${moon.houseNumber} is ruled by ${lordId}. Your natal ${place(lord)} has an estimated strength ratio of ${strength.strengthRatio.toFixed(2)}× (${lord.dignity.toLowerCase()}).`;
   const movingLord = driver(lordId);
   const rulerTopic = houses[movingLord.houseNumber].topic.toLowerCase();
-  const interpretation = movingLord.houseNumber === moon.houseNumber
+  const emphasis = `${anchor.id} in natal H${anchor.houseNumber} brings ${houses[anchor.houseNumber].topic.toLowerCase()} into focus.`;
+  const interpretation = lead !== moon.houseNumber ? `${theme.reading} ${emphasis}` : movingLord.houseNumber === moon.houseNumber
     ? `${theme.reading} ${lordId === 'Moon' ? 'The Moon is in its own sign.' : 'The Moon shares this sign with its ruler, ' + lordId + '.'}`
     : `${theme.reading} ${lordId} now moves through H${movingLord.houseNumber}, bringing ${rulerTopic} into the picture.`;
   const evidence = [
     `${place(moon)}, ${moon.nakshatra.name} pada ${moon.nakshatra.pada}. This is house ${moonDistance} from your natal ${birthMoon.signName} Moon, with ${support} Ashtakavarga points in ${moon.signName}.`,
     natalDetail,
+    `${place(anchor)} · ${close && !chart.reliability.approximate ? 'closest lunar contact' : active.includes(anchor) ? 'active period ruler' : 'ruler of the Moon’s sign'}. ${talent[anchor.id as ClassicalPlanetId][0]} is a useful skill here.`,
     `Transiting ${place(movingLord)}${movingLord.isRetrograde ? ' is retrograde' : ' is direct'}. ${movingLord.isRetrograde ? 'Revisit an earlier decision about ' + rulerTopic + '.' : 'Consider how ' + rulerTopic + ' could support this step.'}`,
     period.lords.length ? `Vimshottari period · ${period.label}.${periodLink ? ` ${periodLink} rules or occupies the Moon’s current sign in your birth chart.` : ''}` : period.label,
   ];
   if (close) evidence.push(`The Moon is ${closest.distance.toFixed(2)}° from your natal ${closest.p.id}. Watch for ${linked![pressure ? 1 : 0].toLowerCase()}.`);
   if (edge) evidence.push('The Moon is in the last 2.5° of this sign. Allow extra room for a change of plan.');
   return {
-    topic: theme.topic, category: theme.category, house: moon.houseNumber, ruler: lordId,
+    topic: theme.topic + ' · ' + anchor.id, category: theme.category, house: lead, ruler: lordId,
     action, caution, interpretation, evidence, scores, scoreDetails, period,
-    reason: `${moon.signName} Moon in H${moon.houseNumber} · ${close ? `${closest.distance.toFixed(1)}° from natal ${closest.p.id}` : `natal ${lordId} in H${lord.houseNumber}`} · ${support} points`,
+    reason: `${moon.signName} Moon in H${moon.houseNumber} · ${close ? `${closest.distance.toFixed(1)}° from natal ${closest.p.id}` : `natal ${anchor.id} in H${anchor.houseNumber}`} · ${support} points`,
     priority: base, focus: rating(base + (scores.career - 3) * 0.35),
   };
 }

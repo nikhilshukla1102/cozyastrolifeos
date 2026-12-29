@@ -128,7 +128,7 @@ export function computeTrueNodeTropical(utcDate: Date): number {
   return norm360(nodeLon);
 }
 
-function getBodyEcliptic(body: Astronomy.Body, utcDate: Date): { lon: number; lat: number; dist: number } {
+export function getBodyEcliptic(body: Astronomy.Body, utcDate: Date): { lon: number; lat: number; dist: number } {
   const time = Astronomy.MakeTime(utcDate);
   if (body === Astronomy.Body.Moon) {
     const m = Astronomy.EclipticGeoMoon(time);
@@ -165,7 +165,7 @@ function determineDignity(
   return 'Neutral';
 }
 
-const BODY_LIST: Array<{ id: PlanetId; body: Astronomy.Body }> = [
+export const BODY_LIST: Array<{ id: PlanetId; body: Astronomy.Body }> = [
   { id: 'Sun', body: Astronomy.Body.Sun },
   { id: 'Moon', body: Astronomy.Body.Moon },
   { id: 'Mars', body: Astronomy.Body.Mars },

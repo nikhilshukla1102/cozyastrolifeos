@@ -1,3 +1,7 @@
+import { LifeReportView } from './components/LifeReportView';
+import { ReadingPreferences, RestoreProfile } from './components/ReadingPreferences';
+import { timeNote } from './astro/reliability';
+import type { PlannerData } from './useProfilePlanner';
 import { ProfileProgress } from './components/ProfileProgress';
 import { SwotView } from './components/SwotView';
 import { planningClock } from './astro/chartGuidance';
@@ -58,7 +62,7 @@ import type {
 } from './astro/plannerTypes';
 import { SpotlightCard } from './components/SpotlightCard';
 import { PlanetEmblem } from './components/PlanetEmblem';
-import { NavagrahaOrrery3D } from './components/NavagrahaOrrery3D';
+
 import { InteractiveChartSvg } from './components/InteractiveChartSvg';
 import { BirthProfileModal, formatGenderLabel } from './components/BirthProfileModal';
 import { DashaView } from './components/DashaView';
@@ -73,8 +77,14 @@ import { WealthDirectionView } from './components/WealthDirectionView';
 import { CozyAstroWordmark } from './components/CozyAstroOrbitLogo';
 import { WelcomeProfileGate } from './components/WelcomeProfileGate';
 
+const NavagrahaOrrery3D = React.lazy(async () => {
+  const module = await import('./components/NavagrahaOrrery3D');
+  return {default: module.NavagrahaOrrery3D};
+});
+
 type PrimaryTab = 'today' | 'planner' | 'timing' | 'wealth' | 'universe';
 type UniverseSubTab =
+  | 'report'
   | 'sky'
   | 'charts'
   | 'swot'
@@ -160,12 +170,14 @@ export default function App() {
   const [hasEnteredWorkspace, setHasEnteredWorkspace] = useState<boolean>(false);
   const [settings, setSettings] = useState<CalculationSettings>(loadSettings);
   const [primaryTab, setPrimaryTab] = useState<PrimaryTab>('today');
-  const [universeTab, setUniverseTab] = useState<UniverseSubTab>('sky');
+  const [universeTab, setUniverseTab] = useState<UniverseSubTab>('report');
   const [language, setLanguage] = useState<SupportedLanguage>('en');
   const [isDark, setIsDark] = useState<boolean>(loadInitialDark);
   const [modalOpen, setModalOpen] = useState(false);
   const [setupStep, setSetupStep] = useState<number | null>(null);
-  const [plannerMode, setPlannerMode] = useState<'year' | 'todos'>('todos');
+  const [plannerMode, setPlannerMode] = useState<'year' | 'weekly' | 'todos'>('todos');
+  const [initialAsk,setInitialAsk]=useState(false);
+  const [profileSaveError,setProfileSaveError]=useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   // Productivity & cosmic timing state
@@ -175,7 +187,7 @@ export default function App() {
   const activeProfile = profiles.find(p => p.id === activeProfileId) || profiles[0] || null;
   const {
     tasks, setTasks, wellnessMap, setWellnessMap, customHabits, setCustomHabits,
-    executionGoals, setExecutionGoals, removePlanner,
+    executionGoals, setExecutionGoals, removePlanner, data, importPlanner, setJournal, setWork, storageError,
   } = useProfilePlanner(activeProfile?.id || '');
 
   // Chart suite interactive states (Simple friendly view default!)
@@ -214,7 +226,7 @@ export default function App() {
       localStorage.setItem(STORAGE_ACTIVE_KEY, activeProfileId);
       localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
     } catch {
-      // Continue in memory when local storage is unavailable.
+      setProfileSaveError(true);
     }
   }, [profiles, activeProfileId, settings]);
 
@@ -239,18 +251,19 @@ export default function App() {
     () => timingChart ? computeDayCosmicSchedule(todayYmd, timingChart, settings, scheduleGoal) : null,
     [todayYmd, timingChart, settings, scheduleGoal]
   );
-  const yearPlan = useYearPlan(timingChart, plannerYear);
+  const readingYear = primaryTab === 'today' ? Number(todayYmd.slice(0,4)) : plannerYear;
+  const yearPlan = useYearPlan(timingChart, readingYear);
 
   useEffect(() => {
     if (setupStep === null || !chart) return;
-    if (setupStep === 2) {
+    if (setupStep === 2 && !chart.reliability.limited) {
       const week = computeWeeklyCosmicPlan(todayYmd, chart, settings);
       setTasks(previous => previous.length ? previous : week.suggestedWeeklyTodos.map((task, index) => ({
         id: `week-${chart.profile.id}-${index}`, title: task.title, dateYmd: task.dateYmd,
         category: task.category, timeWindow: task.timeWindow, notes: task.why, done: false, source: 'First week',
       })));
     }
-    if (setupStep === 3 && !yearPlan) return;
+    if (setupStep === 3 && (!yearPlan || yearPlan.year!==Number(todayYmd.slice(0,4)))) return;
     const timer = window.setTimeout(() => setSetupStep(setupStep < 3 ? setupStep + 1 : null), 560);
     return () => window.clearTimeout(timer);
   }, [setupStep, chart, todayYmd, settings, yearPlan]);
@@ -260,7 +273,7 @@ export default function App() {
     [chart, yearPlan]
   );
 
-  const habitChart = setupStep !== null && setupStep < 2 ? null : chart;
+  const habitChart = chart?.reliability.limited || (setupStep !== null && setupStep < 2) ? null : chart;
   const baseRemedyHabits = useMemo(() => habitChart ? computeRemedyHabits(habitChart) : [], [habitChart]);
   const allHabits = useMemo(
     () => [...baseRemedyHabits, ...customHabits],
@@ -290,6 +303,7 @@ export default function App() {
   // Handlers
   const selectProfile = (profile: BirthProfile) => {
     const localDate = planningClock(profile).localDate(new Date());
+    setInitialAsk(false);
     setActiveProfileId(profile.id);
     setPlannerYear(Number(localDate.slice(0, 4)));
     setSelectedDate(localDate);
@@ -297,6 +311,14 @@ export default function App() {
     setToast(null);
   };
 
+  function restore(profile:BirthProfile, backup:PlannerData) {
+    setProfiles(all=>[profile,...all]);importPlanner(profile.id,backup);selectProfile(profile);
+    setHasEnteredWorkspace(true);setPrimaryTab('today');window.scrollTo(0,0);
+  }
+  function openReport(ask=false) {
+    setInitialAsk(ask);setPlannerYear(Number(todayYmd.slice(0,4)));
+    setUniverseTab('report');setPrimaryTab('universe');window.scrollTo(0,0);
+  }
   const handleSelectProfileAndEnter = (profileId: string) => {
     selectProfile(profiles.find(p => p.id === profileId)!);
     setHasEnteredWorkspace(true);
@@ -377,8 +399,12 @@ export default function App() {
     category: PlannerTask['category'],
     timeWindow: string,
     dateYmd: string = todayYmd,
-    source?: string
+    source?: string,
+    notes?: string
   ) => {
+    if (tasks.some(t=>t.dateYmd===dateYmd && t.title===title && t.timeWindow===timeWindow)) {
+      pushToast('That action is already on your plan.');return;
+    }
     const newTask: PlannerTask = {
       id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title,
@@ -386,7 +412,7 @@ export default function App() {
       timeWindow,
       category,
       done: false,
-      source,
+      source, notes,
     };
     setTasks((prev) => [newTask, ...prev]);
     pushToast(`Scheduled: ${title.slice(0, 38)}${title.length > 38 ? '…' : ''}`);
@@ -491,6 +517,7 @@ export default function App() {
   ];
 
   const universeSubTabs: Array<{ id: UniverseSubTab; label: string }> = [
+    { id: 'report', label: 'Life report' },
     { id: 'sky', label: 'Sky & 3D' },
     { id: 'charts', label: 'Birth Chart' },
     { id: 'swot', label: 'SWOT' },
@@ -525,6 +552,7 @@ export default function App() {
     return (
       <>
         <WelcomeProfileGate
+          restoreButton={<RestoreProfile restore={restore}/>}
           profiles={profiles}
           isDark={isDark}
           onToggleTheme={() => setIsDark((d) => !d)}
@@ -542,6 +570,10 @@ export default function App() {
     );
   }
 
+  const limited=chart.reliability.limited;
+  const changes=yearPlan.months.flatMap(m=>m.changes).filter(t=>t.date===todayYmd);
+  const change=yearPlan.year!==Number(todayYmd.slice(0,4)) ? 'Checking the local calendar…' : changes.length ? changes.map(t=>t.title+' at '+t.time).join(' · ') :
+    'No major sign or period change on this calendar. '+todaySchedule.reading.interpretation;
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F0E9] dark:bg-[#0F0D18] cozy-paper-bg text-[#241F1C] dark:text-[#F5F0EA] transition-colors duration-300">
       {/* Glass Floating Toast Notification */}
@@ -687,11 +719,14 @@ export default function App() {
 
       {/* Main Content Area (extra bottom padding on mobile for fixed thumb tab bar) */}
       <main key={activeProfile.id} className="flex-1 min-w-0 w-full max-w-[1220px] mx-auto px-4 sm:px-6 py-4 sm:py-9 pb-24 md:pb-10">
+        {(profileSaveError||storageError) && <p role="alert" className="astro-card cozy-tone-rose mb-4">Local storage unavailable. Export a backup in Preferences before leaving.</p>}
+        {chart.reliability.approximate && <p className="astro-meta cozy-tone-honey rounded-2xl p-3 mb-4">{timeNote(chart)}</p>}
         {primaryTab === 'today' && (
           <TodaySanctuaryView
             firstName={firstName}
             greeting={greeting}
-            placeName={activeProfile.placeName}
+            onReport={openReport} limited={limited} change={change}
+            placeName={(activeProfile.planningPlace??activeProfile).placeName}
             schedule={todaySchedule}
             wealth={wealthReport}
             habits={allHabits}
@@ -710,14 +745,14 @@ export default function App() {
             onAddExecutionGoal={handleAddExecutionGoal}
             onToggleExecutionGoal={handleToggleExecutionGoal}
             onDeleteExecutionGoal={handleDeleteExecutionGoal}
-            onNavigate={(tab) => { setPlannerMode('todos'); setPrimaryTab(tab); window.scrollTo(0, 0); }}
+            onNavigate={(tab) => { if(tab==='timing')setSelectedDate(todayYmd); setPlannerMode('todos'); setPrimaryTab(tab); window.scrollTo(0, 0); }}
             onOpenMyCharts={openMyCharts}
           />
         )}
 
         {primaryTab === 'planner' && (
           <PlannerHubView
-            initialMode={plannerMode}
+            initialMode={plannerMode} initialDate={plannerMode==='weekly'?selectedDate:todayYmd}
             chart={chart}
             settings={settings}
             todayYmd={todayYmd}
@@ -752,7 +787,8 @@ export default function App() {
           />
         )}
 
-        {primaryTab === 'wealth' && (
+        {primaryTab === 'wealth' && (limited || !chart.reliability.stableDivisions.includes('D2')) && <div className="astro-card glass-panel"><h2 className="font-display text-xl font-semibold">Birth time needed</h2><p>We can’t reliably compare career and money paths across your birth time range.</p><button className="astro-small" onClick={()=>openReport()}>Explore stable chart factors</button></div>}
+        {primaryTab === 'wealth' && !limited && chart.reliability.stableDivisions.includes('D2') && (
           <WealthDirectionView
             wealth={wealthReport}
             year={yearPlan.year}
@@ -767,9 +803,9 @@ export default function App() {
 
         {/* MY UNIVERSE: Preserves every previous astrology version feature cleanly */}
         {primaryTab === 'universe' && (
-          <div className="space-y-7">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-hairline)] pb-4">
-              <div>
+          <div className="space-y-3 sm:space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:border-b border-[var(--border-hairline)] sm:pb-4">
+              <div className="hidden sm:block">
                 <p className="text-xs font-medium text-[#A66C27] dark:text-[#E4B872]">
                   My Universe
                 </p>
@@ -778,12 +814,13 @@ export default function App() {
                 </h1>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1 p-1 rounded-2xl sm:rounded-3xl glass-subtle w-full lg:w-auto">
+              <div className="universe-links flex flex-wrap items-center gap-1 p-1 rounded-2xl sm:rounded-3xl glass-subtle w-full lg:w-auto">
                 {universeSubTabs.map((st) => (
                   <button
                     key={st.id}
                     type="button"
-                    onClick={() => setUniverseTab(st.id)}
+                    onClick={() => {setInitialAsk(false);setUniverseTab(st.id)}}
+                    aria-pressed={universeTab===st.id}
                     className={`px-2 sm:px-3 py-2 rounded-full text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
                       universeTab === st.id
                         ? 'bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C]'
@@ -796,7 +833,13 @@ export default function App() {
               </div>
             </div>
 
-            {universeTab === 'swot' && <SwotView chart={chart} today={todayYmd} tasks={tasks} onAdd={handleAddTask} />}
+            {universeTab === 'report' && <LifeReportView key={String(initialAsk)} chart={chart} today={todayYmd} plan={yearPlan} initialAsk={initialAsk}
+              wellnessMap={wellnessMap} work={data.work} onWork={setWork} journal={data.journal} setJournal={setJournal} tasks={tasks} onAdd={handleAddTask}
+              openChart={openMyCharts} openSWOT={()=>{setUniverseTab('swot');window.scrollTo(0,0)}}
+              openDate={date=>{setPlannerYear(Number(date.slice(0,4)));setSelectedDate(date);setPlannerMode('weekly');setPrimaryTab('planner');window.scrollTo(0,0)}}
+              year={plannerYear} changeYear={setPlannerYear}/>}
+            {universeTab === 'swot' && (limited || !chart.reliability.stableDivisions.includes('D9')) && <p className="astro-card glass-panel">The house-based SWOT comparison needs a more precise birth time. Open Life report for stable factors.</p>}
+            {universeTab === 'swot' && !limited && chart.reliability.stableDivisions.includes('D9') && <SwotView chart={chart} today={todayYmd} tasks={tasks} onAdd={handleAddTask} />}
             {universeTab === 'sky' && (
               <div className="space-y-8">
                 {/* Observatory Hero Plate + Big Three */}
@@ -876,19 +919,21 @@ export default function App() {
                         Your Sky in 3D Motion
                       </h2>
                       <p className="text-xs text-[#786D63] dark:text-[#9E938A]">
-                        Exact birth degrees on {activeProfile.date} ({activeProfile.time}). Drag to orbit or tap any planet.
+                        Chart positions on {activeProfile.date} ({activeProfile.time}). Drag to orbit or tap any planet.
                       </p>
                     </div>
                     <p className="text-xs font-mono text-[#A66C27] dark:text-[#E4B872]">
                       Selected: {selectedPlanet.name} · {selectedPlanet.signName} {formatDms(selectedPlanet.degreeInSign)}
                     </p>
                   </div>
+                  <React.Suspense fallback={<p className="astro-copy" role="status">Loading the sky…</p>}>
                   <NavagrahaOrrery3D
                     planets={chart.planets}
                     ascendantSidereal={chart.ascendantSidereal}
                     selectedPlanetId={selectedPlanetId}
                     onSelectPlanet={(id) => setSelectedPlanetId(id)}
                   />
+                  </React.Suspense>
                 </section>
 
                 {/* Nine Planets Grid */}
@@ -1234,6 +1279,8 @@ export default function App() {
             {universeTab === 'matching' && (
               <MatchingView profiles={profiles} settings={settings} />
             )}
+            {universeTab === 'settings' && <ReadingPreferences profile={activeProfile} data={data} restore={restore}
+              update={profile=>{setProfiles(all=>all.map(p=>p.id===profile.id ? profile : p));selectProfile(profile)}}/>}
             {universeTab === 'settings' && (
               <DocsAndSettingsView
                 settings={settings}

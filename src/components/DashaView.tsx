@@ -1,3 +1,4 @@
+import { planningClock } from '../astro/chartGuidance';
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { CalculationSettings, DashaNode, FullChartResult } from '../astro/types';
@@ -8,9 +9,11 @@ interface DashaViewProps {
   onUpdateSettings: (patch: Partial<CalculationSettings>) => void;
 }
 
-const fmtDate = (iso: string) => iso.slice(0, 10);
+
 
 export const DashaView: React.FC<DashaViewProps> = ({ chart, settings, onUpdateSettings }) => {
+  const clock=planningClock(chart.profile);
+  const fmtDate = (iso:string)=>clock.localDate(new Date(iso));
   const [system, setSystem] = useState<'vimshottari' | 'yogini' | 'chara'>('vimshottari');
   const [expandedL1, setExpandedL1] = useState<string | null>(() => {
     const active = chart.vimshottariDashas.find((d) => d.isCurrent);

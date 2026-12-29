@@ -68,6 +68,8 @@ export interface BirthProfile {
   timezoneId: string;
   timezoneLabel?: string;
   unknownBirthTime?: boolean;
+  uncertaintyMinutes?: number;
+  planningPlace?: Pick<BirthProfile, 'latitude'|'longitude'|'timezoneId'|'utcOffsetMinutes'|'placeName'>;
   notes?: string;
   createdAt: string;
 }
@@ -235,6 +237,7 @@ export interface InterpretationItem {
 }
 
 export interface FullChartResult {
+  reliability: { approximate: boolean; limited: boolean; stableSigns: PlanetId[]; stableDivisions: DivisionalCode[] };
   engineVersion: string;
   ephemerisSource: string;
   profile: BirthProfile;

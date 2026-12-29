@@ -63,13 +63,13 @@ export const WealthDirectionView: React.FC<WealthDirectionViewProps> = ({
           <div className="space-y-3 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#8C5618] dark:text-[#E4B872]">
               {MODE_ICON[verdict.winningMode]}
-              <span>Career & Wealth Verdict · {verdict.marginNote}</span>
+              <span>Career comparison · {verdict.marginNote}</span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA] leading-tight">
               {verdict.winningHeadline}
             </h1>
             <p className="text-sm sm:text-[15px] leading-relaxed text-[#534941] dark:text-[#CFC6BC]">
-              Best field for you: <strong className="text-[#241F1C] dark:text-[#F5F0EA]">{verdict.bestField}</strong>. {wealth.d2Summary}
+              One field to explore · <strong className="text-[#241F1C] dark:text-[#F5F0EA]">{verdict.bestField}</strong>. {wealth.d2Summary}
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-2">
@@ -112,7 +112,7 @@ export const WealthDirectionView: React.FC<WealthDirectionViewProps> = ({
                 Power day: {wealth.moneyDayOfWeek}
               </p>
               <p className="text-[11px] font-mono text-[#786D63] dark:text-[#B9AFA6] mt-0.5">
-                AmK: {verdict.amatyakaraka} · D10 {verdict.d10LagnaSign}
+                AmK · {verdict.amatyakaraka} · D10 {verdict.d10LagnaSign}
               </p>
             </div>
           </div>
@@ -121,7 +121,7 @@ export const WealthDirectionView: React.FC<WealthDirectionViewProps> = ({
         {/* Clean Job vs. Business vs. Profession Score Bars */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-6 border-t border-[var(--border-hairline)]">
           {verdict.modes.map((m, i) => {
-            const isTop = i === 0;
+            const isTop = i === 0 || verdict.close && i === 1;
             return (
               <div
                 key={m.id}
@@ -135,23 +135,10 @@ export const WealthDirectionView: React.FC<WealthDirectionViewProps> = ({
                     {m.shortLabel}
                     {isTop && (
                       <span className="text-[10px] font-mono text-[#2E5D40] dark:text-[#9ED5B2]">
-                        · #1 Best
+                        · Explore
                       </span>
                     )}
                   </span>
-                  <span className="text-lg font-mono font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
-                    {m.score}%
-                  </span>
-                </div>
-                <div className="h-2 rounded-full bg-black/8 dark:bg-white/10 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${
-                      isTop
-                        ? 'bg-gradient-to-r from-[#A66C27] to-[#2F7C67]'
-                        : 'bg-[#786D63]/45 dark:bg-white/25'
-                    }`}
-                    style={{ width: `${m.score}%` }}
-                  />
                 </div>
                 <p className="text-[11px] text-[#786D63] dark:text-[#B9AFA6] leading-snug">
                   {m.summary}
@@ -167,7 +154,7 @@ export const WealthDirectionView: React.FC<WealthDirectionViewProps> = ({
         <SpotlightCard tone="sage" className="lg:col-span-7 p-6 sm:p-7 space-y-4">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#2E5D40] dark:text-[#9ED5B2]">
             <ShieldCheck className="w-4 h-4" />
-            Best Moves for {winner.label}
+            Options to explore
           </div>
           <ul className="space-y-2.5 text-sm text-[#241F1C] dark:text-[#F5F0EA] leading-relaxed">
             {verdict.bestRoles.map((role) => (
@@ -216,14 +203,14 @@ export const WealthDirectionView: React.FC<WealthDirectionViewProps> = ({
         >
           <div>
             <h2 className="text-lg font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA]">
-              Why {winner.shortLabel} Ranked #1 (Calculation Breakdown)
+              How your career paths compare
             </h2>
             <p className="text-xs text-[#786D63] dark:text-[#9E938A]">
-              Inspect Sarvashtakavarga bindus, Shadbala strength, Amatyakaraka, and runner-up note.
+              Compare house rulers, estimated Shadbala and D10 placements.
             </p>
           </div>
           <span className="inline-flex items-center gap-1 text-xs font-medium text-[#3D3160] dark:text-[#E4B872] shrink-0">
-            {showProof ? 'Hide' : 'Show Proof'}
+            {showProof ? 'Hide' : 'Details'}
             {showProof ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </span>
         </button>

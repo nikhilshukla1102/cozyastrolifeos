@@ -34,6 +34,7 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
   const [gender, setGender] = useState<ProfileGender | undefined>(undefined);
   const [date, setDate] = useState('1995-08-18');
   const [time, setTime] = useState('09:30');
+  const [uncertainty, setUncertainty] = useState(0);
   const [unknownTime, setUnknownTime] = useState(false);
   const [place, setPlace] = useState<Birthplace>({
     placeName: DEFAULT_CITIES[0].name,
@@ -71,6 +72,10 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
       setError('Please enter a valid date (YYYY-MM-DD).');
       return;
     }
+    if (!unknownTime && !time) {
+      setError('Enter the local birth time or choose “Not sure”.');
+      return;
+    }
     if (choosingPlace) return;
     if (!validCoordinates(place.latitude, place.longitude)) {
       setError('Latitude must be in [-90, 90] and longitude in [-180, 180].');
@@ -92,10 +97,13 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
       longitude: place.longitude,
       ...zone,
       unknownBirthTime: unknownTime,
+      uncertaintyMinutes: unknownTime ? undefined : uncertainty,
       createdAt: new Date().toISOString(),
     });
     setName('');
     setGender(undefined);
+    setUncertainty(0);
+    setUnknownTime(false);
     onClose();
   };
 
@@ -218,6 +226,13 @@ export const BirthProfileModal: React.FC<BirthProfileModalProps> = ({
             </label>
           </div>
 
+          {!unknownTime && <label className="flex flex-wrap gap-2 items-center justify-between text-xs font-semibold">
+            Birth time accuracy
+            <select className="astro-small" value={uncertainty} onChange={e => setUncertainty(Number(e.target.value))}>
+              <option value={0}>Recorded time</option>
+              {[5,15,30,60,120].map(m => <option key={m} value={m}>Within ±{m} minutes</option>)}
+            </select>
+          </label>}
           <BirthplaceMapPicker
             value={place}
             zone={zone}

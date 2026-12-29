@@ -9,6 +9,7 @@ import { SpotlightCard } from './SpotlightCard';
 
 interface WelcomeProfileGateProps {
   profiles: BirthProfile[];
+  restoreButton: React.ReactNode;
   isDark: boolean;
   onToggleTheme: () => void;
   onSelectProfile: (profileId: string) => void;
@@ -28,7 +29,7 @@ const AVATAR_TONES = [
  * and letting visitors choose their saved profile or create a new one (no confusing reference charts).
  */
 export const WelcomeProfileGate: React.FC<WelcomeProfileGateProps> = ({
-  profiles,
+  profiles,restoreButton,
   isDark,
   onToggleTheme,
   onSelectProfile,
@@ -177,6 +178,7 @@ export const WelcomeProfileGate: React.FC<WelcomeProfileGateProps> = ({
           )}
         </motion.section>
 
+        {restoreButton}
         {/* Quiet privacy note */}
         <p className="inline-flex items-center gap-1.5 text-xs text-[#786D63] dark:text-[#9E938A] text-center">
           <ShieldCheck className="w-3.5 h-3.5 text-[#2E5D40] dark:text-[#9ED5B2] shrink-0" />

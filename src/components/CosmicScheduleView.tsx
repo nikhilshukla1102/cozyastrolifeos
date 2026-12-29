@@ -115,14 +115,14 @@ export const CosmicScheduleView: React.FC<CosmicScheduleViewProps> = ({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-4 sm:gap-6 shrink-0 font-mono text-xs text-[#534941] dark:text-[#CFC6BC]">
-            <div>
+            {!chart.reliability.limited && <><div>
               <p className="text-[#786D63] dark:text-[#9E938A]">Wealth</p>
               <p className="text-base sm:text-2xl font-semibold text-[#241F1C] dark:text-[#F5F0EA]">{schedule.wealthRating}/5</p>
             </div>
             <div>
               <p className="text-[#786D63] dark:text-[#9E938A]">Focus</p>
               <p className="text-base sm:text-2xl font-semibold text-[#241F1C] dark:text-[#F5F0EA]">{schedule.focusRating}/5</p>
-            </div>
+            </div></>}
             <div>
               <p className="text-[#786D63] dark:text-[#9E938A]">Next Sign</p>
               <p className="text-base sm:text-2xl font-semibold text-[#241F1C] dark:text-[#F5F0EA]">{schedule.moonNextSignAtDeg}°</p>

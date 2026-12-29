@@ -59,6 +59,7 @@ export interface MonthPlan {
   highlights: ForecastDay[];
   reviewDay: ForecastDay;
   events: string[];
+  changes: import('./timeline').SkyChange[];
   dayCount: number;
   monthIndex: number; // 0..11
   monthName: string;
@@ -93,6 +94,7 @@ export interface MonthPlan {
 }
 
 export interface YearAutoPlan {
+  followingChanges: import('./timeline').SkyChange[];
   year: number;
   headline: string;
   overview: string;
@@ -124,7 +126,7 @@ export interface CareerModeScore {
   id: CareerModeId;
   label: string; // e.g., "Salaried Job"
   shortLabel: string; // "Job" | "Business" | "Profession"
-  score: number; // 0..100 normalized strength
+  score: number; // Internal comparison only, never a probability
   bindus: number;
   lordPlanet: ClassicalPlanetId;
   lordHouse: number;
@@ -133,6 +135,7 @@ export interface CareerModeScore {
 }
 
 export interface CareerVerdictReport {
+  close: boolean;
   winningMode: CareerModeId;
   winningLabel: string;
   winningHeadline: string;

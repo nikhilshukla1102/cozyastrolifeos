@@ -1,3 +1,4 @@
+import { timeReliability } from './reliability';
 import { DEFAULT_CITIES } from './constants';
 import { computeCharaDasha, computeVimshottariDasha, computeYoginiDasha } from './dasha';
 import { computeAllDivisionalCharts } from './divisional';
@@ -23,7 +24,7 @@ import type {
   PlanetPosition,
 } from './types';
 
-export const ENGINE_VERSION = '1.0.0';
+export const ENGINE_VERSION = '2.0.0';
 export const EPHEMERIS_SOURCE = 'astronomy-engine (MIT · Don Cross · VSOP87 / ELP2000)';
 
 export const DEFAULT_SETTINGS: CalculationSettings = {
@@ -121,15 +122,18 @@ export function computeFullChart(
   const ashtakavarga = computeAshtakavarga(planets, ascendantSignIndex);
   const yogas = detectYogasAndDoshas(planets, ascendantSignIndex);
   const jaimini = computeJaiminiData(planets, ascendantSignIndex, settings.useEightKarakas);
-  const interpretations = buildInterpretations(
+  const reliability = timeReliability(profile, settings, utcDate, angles.ascendantSidereal, planets);
+  const interpretations = reliability.approximate ? [] : buildInterpretations(
     ascendantSignIndex,
     planets,
     shadbala,
     yogas,
-    vimshottariDashas
+    vimshottariDashas,
+    divisionalCharts
   );
 
   return {
+    reliability,
     engineVersion: ENGINE_VERSION,
     ephemerisSource: EPHEMERIS_SOURCE,
     profile,

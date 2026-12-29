@@ -1,3 +1,4 @@
+import { timelineFor } from './timeline';
 import { chartReading, houses, planningClock, talent, type ChartReading } from './chartGuidance';
 import * as Astronomy from 'astronomy-engine';
 import { RASHIS } from './constants';
@@ -261,7 +262,7 @@ export function computeDayCosmicSchedule(
   settings: CalculationSettings,
   goal: CosmicGoal = 'money'
 ): DayCosmicSchedule {
-  const { latitude, longitude, placeName } = chart.profile;
+  const { latitude, longitude, placeName } = chart.profile.planningPlace ?? chart.profile;
   const clock = planningClock(chart.profile);
   const noonUtc = clock.noon(dateYmd);
   const utcOffsetMinutes = clock.offsetAt(noonUtc);
@@ -312,6 +313,7 @@ export function computeDayCosmicSchedule(
   }
   const horaFit = (h: HoraWindow) => {
     const strength = chart.shadbala.find(s => s.planet === h.planet)?.strengthRatio || 0;
+    if (chart.reliability.limited) return 0;
     return strength + Number(h.planet === reading.ruler) + 0.6 * Number(reading.period.lords.includes(h.planet));
   };
   const topHora = horas.filter(h => !h.isCaution)
@@ -320,7 +322,7 @@ export function computeDayCosmicSchedule(
     goldenWindows.unshift({
       label: `${topHora.planet} Power Hora (${goal})`,
       timeRange: topHora.timeRange,
-      reason: `${topHora.bestFor}. Natal ${topHora.planet} is in H${chart.planets.find(p => p.id === topHora.planet)!.houseNumber}.`,
+      reason: chart.reliability.limited ? topHora.bestFor : `${topHora.bestFor}. Natal ${topHora.planet} is in H${chart.planets.find(p => p.id === topHora.planet)!.houseNumber}.`,
       planet: topHora.planet,
     });
   }
@@ -346,7 +348,7 @@ export function computeDayCosmicSchedule(
   if (isMoonSandhi) {
     cautionWindows.unshift({
       label: 'Moon Sign Transition (Sandhi)',
-      timeRange: 'Next few hours',
+      timeRange: 'Near the noon reading',
       reason: `Moon is at ${moonT.degreeInSign.toFixed(1)}° ${moonT.signName} — finish open loops before starting fresh ventures.`,
     });
   }
@@ -354,7 +356,7 @@ export function computeDayCosmicSchedule(
   const focusRating = Math.round(reading.focus);
   const wealthRating = Math.round(reading.scores.money);
   const dayTone = reading.topic;
-  const daySummary = `${reading.interpretation} ${reading.reason}. ${reading.action}.`;
+  const daySummary = chart.reliability.limited ? reading.interpretation : `${reading.interpretation} ${reading.reason}. ${reading.action}.`;
   const journalPrompt = `What changed when you made time for ${reading.topic.toLowerCase()} today? Where did you notice ${reading.caution.toLowerCase()}?`;
 
   return {
@@ -399,11 +401,13 @@ export function computeYearAutoPlan(
 ): YearAutoPlan {
   const clock = planningClock(chart.profile);
   const months: MonthPlan[] = [];
+  const timeline = timelineFor(chart,year);
+  const limited = chart.reliability.limited;
   const byMonth: MonthPlan['highlights'][] = [];
   const sample = (dateYmd: string) => {
     const instant = clock.noon(dateYmd);
     const sky = computeTransits(instant, settings, chart.ascendantSignIndex).planets;
-    return { dateYmd, sky, reading: chartReading(chart, sky, instant) };
+    return { dateYmd, instant, sky, reading: chartReading(chart, sky, instant) };
   };
   let previous = sample(`${year - 1}-12-31`);
   for (let m = 0; m < 12; m++) {
@@ -411,22 +415,7 @@ export function computeYearAutoPlan(
     const events: string[] = [];
     const days = Array.from({ length: count }, (_, i) => {
       const day = sample(formatYmd(new Date(Date.UTC(year, m, i + 1))));
-      const date = `${MONTH_SHORT[m]} ${i + 1}`;
-      const prior = previous.reading.period;
-      const now = day.reading.period;
-      if (prior.maha !== now.maha || prior.antar !== now.antar) {
-        events.push(`${date} · Dasha shifts to ${now.maha} / ${now.antar}`);
-      }
-      for (const p of day.sky) {
-        if (p.dignity === 'Outer' || p.id === 'Moon') continue;
-        const before = previous.sky.find(q => q.id === p.id)!;
-        if (p.signIndex !== before.signIndex) {
-          events.push(`${date} · ${p.id} enters ${p.signName}, H${p.houseNumber} · ${houses[p.houseNumber].topic}`);
-        }
-        if (p.dignity !== 'Node' && p.isRetrograde !== before.isRetrograde) {
-          events.push(`${date} · ${p.id} turns ${p.isRetrograde ? 'retrograde' : 'direct'} in H${p.houseNumber}`);
-        }
-      }
+      timeline.scan(previous,day);
       previous = day;
       return day;
     });
@@ -436,6 +425,7 @@ export function computeYearAutoPlan(
     const explain = (key: keyof ChartReading['scores']) => {
       const ranked = days.slice().sort((a,b) => b.reading.scores[key] - a.reading.scores[key] || b.reading.priority - a.reading.priority);
       const peak = ranked[0], quieter = ranked[count - 1];
+      if (peak.reading.scores[key] - quieter.reading.scores[key] < 0.15) return 'Little variation this month. Choose a date that suits your schedule.';
       return `High · ${peak.dateYmd} (${peak.reading.scores[key]}/5). ${peak.reading.scoreDetails[key]} Review · ${quieter.dateYmd} (${quieter.reading.scores[key]}/5). ${quieter.reading.reason}.`;
     };
     const wealthScore = avg('money'), careerScore = avg('career');
@@ -472,8 +462,9 @@ export function computeYearAutoPlan(
     const solarLord = chart.planets.find(p => p.id === RASHIS[solar.signIndex].lord)!;
     months.push({
       year, monthIndex: m, monthName: MONTH_NAMES[m], shortName: MONTH_SHORT[m], dayCount: count,
-      theme: solarTheme.topic, dominantPlanet: RASHIS[solar.signIndex].lord, overallTag, isGoldenMonth,
-      solarReading: `The Sun ends ${MONTH_NAMES[m]} in ${solar.signName} (H${solar.houseNumber}). Its ruler ${solarLord.id} occupies H${solarLord.houseNumber} in your natal chart, linking this month with ${houses[solarLord.houseNumber].topic.toLowerCase()}. ${solarTheme.reading}`,
+      theme: limited ? solar.signName + ' season' : solarTheme.topic, dominantPlanet: RASHIS[solar.signIndex].lord, overallTag, isGoldenMonth,
+      changes: [],
+      solarReading: limited ? `The Sun ends ${MONTH_NAMES[m]} in ${solar.signName}. These are calendar prompts based on the sky at your planning location.` : `The Sun ends ${MONTH_NAMES[m]} in ${solar.signName} (H${solar.houseNumber}). Its ruler ${solarLord.id} occupies H${solarLord.houseNumber} in your natal chart, linking this month with ${houses[solarLord.houseNumber].topic.toLowerCase()}. ${solarTheme.reading}`,
       scoreDetails: { money: explain('money'), career: explain('career'), relationships: explain('relationships'), health: explain('health') },
       wealthScore, careerScore, relationshipScore, energyScore, events, highlights,
       reviewDay: { dateYmd: review.dateYmd, reading: review.reading },
@@ -490,6 +481,21 @@ export function computeYearAutoPlan(
       })),
     });
   }
+  // Carry the next six weeks so late December reports can look into January.
+  for (let day=1;day<=47;day++) {
+    const dateYmd=formatYmd(new Date(Date.UTC(year+1,0,day)));
+    const instant=clock.noon(dateYmd);
+    const next={instant,sky:computeTransits(instant,settings,chart.ascendantSignIndex).planets};
+    timeline.scan(previous,next);
+    previous={...previous,...next};
+  }
+  const followingChanges: YearAutoPlan['followingChanges']=[];
+  for (const change of timeline.events.sort((a,b)=>a.iso.localeCompare(b.iso))) {
+    if (!change.date.startsWith(year+'-')) {followingChanges.push(change); continue;}
+    const month=months[Number(change.date.slice(5,7))-1];
+    month.changes.push(change);
+    if (change.planet !== 'Moon' || change.kind === 'period') month.events.push(change.date+' · '+change.time+' · '+change.title);
+  }
   const wealthPeakMonths = [...months].sort((a,b) => b.wealthScore - a.wealthScore || b.careerScore - a.careerScore)
     .slice(0,3).map(m => m.monthIndex).sort((a,b) => a-b);
   const yearGoalsSuggested = (['Q1','Q2','Q3','Q4'] as const).map((quarter, i) => {
@@ -502,7 +508,7 @@ export function computeYearAutoPlan(
     const { mo, focus, score } = options.sort((a,b) => b.score-a.score)[0];
     const relevant = { career: [3,9,10,11], money:[2,8], health:[6,12], relationships:[4,7] };
     const point = byMonth[mo.monthIndex].filter(day => relevant[focus].includes(day.reading.house))
-      .sort((a,b) => b.reading.scores[focus] - a.reading.scores[focus] || b.reading.priority - a.reading.priority)[0];
+      .sort((a,b) => b.reading.scores[focus] - a.reading.scores[focus] || b.reading.priority - a.reading.priority)[0] ?? byMonth[mo.monthIndex][0];
     return {
       quarter, focus, monthIndex: mo.monthIndex, title: point.reading.action,
       rationale: `${mo.monthName} leads this quarter for ${focus} (${score}/5). ${point.dateYmd} · ${point.reading.reason}. Dasha · ${point.reading.period.label}.`,
@@ -515,10 +521,10 @@ export function computeYearAutoPlan(
     ? `${mainPeriod.maha} / ${mainPeriod.antar} spans the year`
     : `The year moves from ${mainPeriod.maha} / ${mainPeriod.antar} to ${endPeriod.maha} / ${endPeriod.antar}`;
   return {
-    year, months, yearGoalsSuggested, wealthPeakMonths,
+    year, months, yearGoalsSuggested, wealthPeakMonths, followingChanges,
     goldenMonths: months.filter(m => m.isGoldenMonth).map(m => m.monthIndex),
-    headline: `${year} · ${rising} rising`,
-    overview: `${phases}. Your strongest monthly resource scores fall in ${wealthPeakMonths.map(i => MONTH_NAMES[i]).join(', ')}. The quarterly priorities below compare all ${months.reduce((total,m) => total + m.dayCount,0)} local dates.`,
+    headline: limited ? year + ' · General timing' : `${year} · ${rising} rising`,
+    overview: limited ? 'Only general calendar prompts are available. Add a more precise birth time to compare personal periods.' : `${chart.reliability.approximate ? 'Period dates withheld for uncertain birth time' : phases}. Your strongest monthly resource scores fall in ${wealthPeakMonths.map(i => MONTH_NAMES[i]).join(', ')}. The quarterly priorities below compare all ${months.reduce((total,m) => total + m.dayCount,0)} local dates.`,
   };
 }
 
@@ -701,9 +707,11 @@ export function computeCareerPathVerdict(chart: FullChartResult): CareerVerdictR
   // D10 Dashamsha lagna & occupancy
   const d10 = chart.divisionalCharts.D10;
   const d10LagnaSign = RASHIS[d10.ascendantSignIndex].name;
-  const d10H6Count = d10.placements.filter((p) => p.id !== 'Ascendant' && p.houseNumber === 6).length;
-  const d10H7Count = d10.placements.filter((p) => p.id !== 'Ascendant' && p.houseNumber === 7).length;
-  const d10H10Count = d10.placements.filter((p) => p.id !== 'Ascendant' && p.houseNumber === 10).length;
+  const reliableD10 = chart.reliability.stableDivisions.includes('D10');
+  const reliableD2 = chart.reliability.stableDivisions.includes('D2');
+  const d10H6Count = !reliableD10 ? 0 : d10.placements.filter((p) => !['Ascendant','Uranus','Neptune','Pluto'].includes(p.id) && p.houseNumber === 6).length;
+  const d10H7Count = !reliableD10 ? 0 : d10.placements.filter((p) => !['Ascendant','Uranus','Neptune','Pluto'].includes(p.id) && p.houseNumber === 7).length;
+  const d10H10Count = !reliableD10 ? 0 : d10.placements.filter((p) => !['Ascendant','Uranus','Neptune','Pluto'].includes(p.id) && p.houseNumber === 10).length;
 
   // Jaimini Amatyakaraka (AmK = career significator)
   const amk = chart.jaimini.charaKarakas.find((k) => k.code === 'AmK');
@@ -711,7 +719,7 @@ export function computeCareerPathVerdict(chart: FullChartResult): CareerVerdictR
   const amkPos = chart.planets.find((p) => p.id === amkPlanetId);
 
   // Raw multi-factor scores
-  let rawJob = b6 * 1.15 + r6 * 18 + planetsInH(6).length * 6 + d10H6Count * 5 + (d2Moon > d2Sun ? 7 : 0);
+  let rawJob = b6 * 1.15 + r6 * 18 + planetsInH(6).length * 6 + d10H6Count * 5 + (reliableD2 && d2Moon > d2Sun ? 7 : 0);
   if (amkPos && [6, 2, 11].includes(amkPos.houseNumber)) rawJob += 8;
   if ([6, 10, 11].includes(p6.houseNumber)) rawJob += 6;
   if (['Saturn', 'Mercury'].includes(h10Lord)) rawJob += 3;
@@ -721,14 +729,13 @@ export function computeCareerPathVerdict(chart: FullChartResult): CareerVerdictR
   if ([7, 10, 11, 2].includes(p7.houseNumber)) rawBusiness += 6;
   if (planetsInH(7).some((p) => ['Rahu', 'Mercury', 'Venus'].includes(p.id))) rawBusiness += 5;
 
-  let rawProf = b10 * 1.18 + r10 * 18 + planetsInH(10).length * 6 + d10H10Count * 6 + (Math.abs(d2Sun - d2Moon) <= 1 ? 6 : 0);
+  let rawProf = b10 * 1.18 + r10 * 18 + planetsInH(10).length * 6 + d10H10Count * 6 + (reliableD2 && Math.abs(d2Sun - d2Moon) <= 1 ? 6 : 0);
   if (amkPos && [10, 9, 5, 1].includes(amkPos.houseNumber)) rawProf += 8;
   if ([1, 9, 10, 5, 11].includes(p10.houseNumber)) rawProf += 7;
   if (['Jupiter', 'Sun', 'Mars', 'Venus'].includes(h10Lord)) rawProf += 4;
 
-  // Normalize smoothly to 52..94% for clear human comparison
-  const maxRaw = Math.max(rawJob, rawBusiness, rawProf, 1);
-  const toPct = (v: number) => Math.max(44, Math.min(94, Math.round((v / maxRaw) * 86 + (v === maxRaw ? 4 : 0))));
+  // Compare weighted evidence without normalizing the winner to a fixed percentage.
+  const compare = (v:number) => chart.reliability.limited ? 0 : Math.round(v*10)/10;
 
   const style10 = SIGN_MONEY_STYLE[h10Sign];
 
@@ -737,34 +744,34 @@ export function computeCareerPathVerdict(chart: FullChartResult): CareerVerdictR
       id: 'job' as CareerModeId,
       label: 'Salaried Job & Leadership',
       shortLabel: 'Job',
-      score: toPct(rawJob),
+      score: compare(rawJob),
       bindus: b6,
       lordPlanet: h6Lord,
       lordHouse: p6.houseNumber,
       lordStrengthRatio: Number(r6.toFixed(2)),
-      summary: `House 6 holds ${b6} bindus with lord ${h6Lord} in H${p6.houseNumber} (Shadbala ${r6.toFixed(2)}×).`,
+      summary: `House 6 holds ${b6} bindus with lord ${h6Lord} in H${p6.houseNumber} (estimated Shadbala ${r6.toFixed(2)}×).`,
     },
     {
       id: 'business' as CareerModeId,
       label: 'Business & Partnerships',
       shortLabel: 'Business',
-      score: toPct(rawBusiness),
+      score: compare(rawBusiness),
       bindus: b7,
       lordPlanet: h7Lord,
       lordHouse: p7.houseNumber,
       lordStrengthRatio: Number(r7.toFixed(2)),
-      summary: `House 7 holds ${b7} bindus with lord ${h7Lord} in H${p7.houseNumber} (Shadbala ${r7.toFixed(2)}×) & H11 gains at ${b11} bindus.`,
+      summary: `House 7 holds ${b7} bindus with lord ${h7Lord} in H${p7.houseNumber} (estimated Shadbala ${r7.toFixed(2)}×) & H11 gains at ${b11} bindus.`,
     },
     {
       id: 'profession' as CareerModeId,
       label: 'Specialized Profession',
       shortLabel: 'Profession',
-      score: toPct(rawProf),
+      score: compare(rawProf),
       bindus: b10,
       lordPlanet: h10Lord,
       lordHouse: p10.houseNumber,
       lordStrengthRatio: Number(r10.toFixed(2)),
-      summary: `House 10 holds ${b10} bindus with lord ${h10Lord} in H${p10.houseNumber} (Shadbala ${r10.toFixed(2)}×) & D10 ${d10LagnaSign} rising.`,
+      summary: `House 10 holds ${b10} bindus with lord ${h10Lord} in H${p10.houseNumber} (estimated Shadbala ${r10.toFixed(2)}×)${reliableD10 ? ' and D10 '+d10LagnaSign+' rising' : ''}.`,
     },
   ].sort((a, b) => b.score - a.score);
 
@@ -772,19 +779,10 @@ export function computeCareerPathVerdict(chart: FullChartResult): CareerVerdictR
   const runnerUp = modes[1];
   const gap = winner.score - runnerUp.score;
 
-  const marginNote =
-    gap >= 10
-      ? `Clear #1 match (+${gap} pts over ${runnerUp.shortLabel})`
-      : gap >= 4
-        ? `Strongest lead (+${gap} pts over ${runnerUp.shortLabel})`
-        : `Slight edge (+${gap} pts over ${runnerUp.shortLabel} — hybrid friendly)`;
-
-  const winningHeadline =
-    winner.id === 'job'
-      ? `Your #1 Path: Salaried Job & Structured Growth`
-      : winner.id === 'business'
-        ? `Your #1 Path: Business, Trade & Ownership`
-        : `Your #1 Path: Specialized Independent Profession`;
+  const close = gap <= 6;
+  const marginNote = close ? 'Mixed evidence' : 'Stronger emphasis';
+  const winningHeadline = chart.reliability.limited ? 'Career comparison needs a birth time' :
+    close ? `Explore both ${winner.shortLabel} and ${runnerUp.shortLabel}` : winner.label;
 
   const bestRoles =
     winner.id === 'job'
@@ -832,28 +830,24 @@ export function computeCareerPathVerdict(chart: FullChartResult): CareerVerdictR
         : `Publish 1 flagship case study demonstrating your mastery in ${style10.archetype} and raise your rate on the next inquiry.`;
 
   const whyThisWins = [
-    `${winner.label} scores highest across Sarvashtakavarga (${winner.bindus} bindus), lord strength (${winner.lordPlanet} at ${winner.lordStrengthRatio}× Shadbala), and D10 career alignment.`,
-    `Your Jaimini career planet (Amatyakaraka) is ${amkPlanetId}${amkPos ? ` in House ${amkPos.houseNumber}` : ''}, paired with D10 ${d10LagnaSign} rising.`,
-    `D2 wealth Hora split (${d2Sun} Sun / ${d2Moon} Moon) ${
-      d2Sun > d2Moon
-        ? 'favors independent ownership and direct leverage.'
-        : d2Moon > d2Sun
-          ? 'favors steady, collaborative, trust-based compensation.'
-          : 'supports blending mastery with strong client partnerships.'
-    }`,
+    `${winner.shortLabel} · ${winner.summary}`,
+    `${runnerUp.shortLabel} · ${runnerUp.summary}`,
+    reliableD10 ? `D10 rises in ${d10LagnaSign}. It has ${d10H6Count} bodies in H6 (service), ${d10H7Count} in H7 (partnerships) and ${d10H10Count} in H10 (specialization).` : 'D10 changes within your birth time range and was excluded.',
+    `The Amatyakaraka is ${amkPlanetId}${amkPos ? ' in H'+amkPos.houseNumber : ''}. This comparison uses relative chart factors. It cannot measure your likelihood of success.`,
   ];
 
   return {
+    close,
     winningMode: winner.id,
-    winningLabel: winner.label,
+    winningLabel: close ? winningHeadline : winner.label,
     winningHeadline,
     marginNote,
     bestField: style10.archetype,
-    bestRoles,
-    avoidInCareer,
-    first30DayMove,
+    bestRoles: close ? [winner.summary,runnerUp.summary,'Compare the work itself, available mentoring and responsibilities in each role.'] : bestRoles,
+    avoidInCareer: close ? ['Committing solely on the strength of a chart comparison.',style10.watchout] : avoidInCareer,
+    first30DayMove: close ? `Compare a sample week in each path · ${winner.shortLabel} and ${runnerUp.shortLabel}` : first30DayMove,
     amatyakaraka: amkPlanetId,
-    d10LagnaSign,
+    d10LagnaSign: reliableD10 ? d10LagnaSign : 'uncertain',
     whyThisWins,
     modes,
   };
@@ -1013,7 +1007,7 @@ export function computeWeeklyCosmicPlan(
     const reading = sch.reading;
     const tag = reading.priority >= 3.65 ? 'Golden Day' : reading.priority < 2.8 ? 'Caution Day' : 'Steady';
     const hora = sch.horas.filter(h => !h.isCaution).sort((a,b) => {
-      const fit = (h: HoraWindow) => 2 * Number(h.planet === reading.ruler)
+      const fit = (h: HoraWindow) => chart.reliability.limited ? 0 : 2 * Number(h.planet === reading.ruler)
         + Number(reading.period.lords.includes(h.planet))
         + (chart.shadbala.find(p => p.planet === h.planet)?.strengthRatio ?? 0);
       return fit(b) - fit(a);

@@ -1,13 +1,16 @@
+import type { JournalEntry, WorkContext } from './astro/lifeReport';
 import { useEffect, useState, type SetStateAction } from 'react';
 import type { DailyWellnessLog, ExecutionGoal, PlannerTask, RemedyHabit } from './astro/plannerTypes';
 
-interface PlannerData {
+export interface PlannerData {
+  journal: JournalEntry[];
+  work: WorkContext;
   tasks: PlannerTask[];
   wellnessMap: Record<string, DailyWellnessLog>;
   customHabits: RemedyHabit[];
   executionGoals: ExecutionGoal[];
 }
-const empty: PlannerData = { tasks: [], wellnessMap: {}, customHabits: [], executionGoals: [] };
+const empty: PlannerData = { journal: [], work:'Exploring', tasks: [], wellnessMap: {}, customHabits: [], executionGoals: [] };
 const key = 'cozyastro_profile_planners_v2';
 
 function read<T>(key: string, fallback: T): T {
@@ -22,6 +25,7 @@ function loadPlanners(activeId: string): Record<string, PlannerData> {
   // The original storage had no ownership information. Keep that data together
   // under the last active profile and leave the original keys intact as backup.
   return { [activeId]: {
+    ...empty,
     tasks: read('jyotish_kendra_tasks_v1', []),
     wellnessMap: read('jyotish_kendra_wellness_v1', {}),
     customHabits: read('jyotish_kendra_custom_habits_v1', []),
@@ -31,20 +35,26 @@ function loadPlanners(activeId: string): Record<string, PlannerData> {
 
 export function useProfilePlanner(id: string) {
   const [planners, setPlanners] = useState(() => loadPlanners(id));
+  const [storageError,setStorageError]=useState(false);
   useEffect(() => {
-    try { localStorage.setItem(key, JSON.stringify(planners)); }
-    catch { /* Continue in memory if storage is unavailable. */ }
+    try { localStorage.setItem(key, JSON.stringify(planners)); setStorageError(false); }
+    catch { setStorageError(true); }
   }, [planners]);
 
   function setter<K extends keyof PlannerData>(field: K) {
     return (next: SetStateAction<PlannerData[K]>) => setPlanners(all => {
-      const current = all[id] || empty;
+      const current = {...empty,...all[id]};
       const value = typeof next === 'function' ? next(current[field]) : next;
       return { ...all, [id]: { ...current, [field]: value } };
     });
   }
   return {
-    ...(planners[id] || empty),
+    ...empty, ...planners[id], storageError,
+    data:{...empty,...planners[id]},
+    setJournal:setter('journal'), setWork:setter('work'),
+    importPlanner(profileId:string,data:PlannerData) {
+      setPlanners(all=>({...all,[profileId]:data}));
+    },
     setTasks: setter('tasks'), setWellnessMap: setter('wellnessMap'),
     setCustomHabits: setter('customHabits'), setExecutionGoals: setter('executionGoals'),
     removePlanner(profileId: string) {

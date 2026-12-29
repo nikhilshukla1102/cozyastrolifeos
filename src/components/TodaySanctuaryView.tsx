@@ -59,6 +59,9 @@ interface TodaySanctuaryViewProps {
   onDeleteExecutionGoal: (id: string) => void;
   onNavigate: (tab: 'planner' | 'timing' | 'wealth' | 'universe') => void;
   onOpenMyCharts: () => void;
+  onReport: (ask?:boolean)=>void;
+  change: string;
+  limited: boolean;
 }
 
 const MOODS: Array<{ id: DailyWellnessLog['mood']; label: string }> = [
@@ -92,7 +95,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
   onToggleExecutionGoal,
   onDeleteExecutionGoal,
   onNavigate,
-  onOpenMyCharts,
+  onOpenMyCharts, onReport, change, limited,
 }) => {
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [timerRunning, setTimerRunning] = useState(false);
@@ -133,7 +136,8 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
   const completedTasksCount = todayTasks.filter((t) => t.done).length;
   const completedHabitsCount = habits.filter((h) => wellness.completedHabitIds.includes(h.id)).length;
   const habitPct = habits.length > 0 ? Math.round((completedHabitsCount / habits.length) * 100) : 0;
-  const topCareerMode = wealth.careerVerdict.modes[0];
+  const comparison = wealth.careerVerdict;
+  const careerLabel = limited ? 'Time needed' : comparison.close ? comparison.modes.slice(0,2).map(m=>m.shortLabel).join(' / ') : comparison.modes[0].shortLabel;
 
   const bestWindowLabel = schedule.preferredWindow;
 
@@ -171,7 +175,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
           </div>
 
           <div className="space-y-3 sm:space-y-5">
-            <EnergyReadinessRing energy={energy} size={88} />
+            {!limited && <EnergyReadinessRing energy={energy} size={88} />}
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
@@ -241,11 +245,24 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
               onClick={() => onNavigate('wealth')}
               className="text-xs font-medium text-[#8C5618] dark:text-[#E4B872] hover:underline cursor-pointer"
             >
-              #1 Career Fit: {topCareerMode.shortLabel} ({topCareerMode.score}%) · {wealth.moneyDayOfWeek} power day →
+              Career paths · {careerLabel} →
             </button>
           </div>
           </div>
         </SpotlightCard>
+      </section>
+
+      <section className="astro-card cozy-tone-lavender">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <h2 className="flex items-center gap-2 text-lg font-display font-semibold"><Sparkles size={17}/> What changed today?</h2>
+            <p className="astro-copy mt-1">{change}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="astro-button" onClick={()=>onReport(false)}>Life report</button>
+            <button className="astro-small" onClick={()=>onReport(true)}>Ask my Kundali</button>
+          </div>
+        </div>
       </section>
 
       {/* 1b. Unified At-a-Glance LifeOS Dashboard Strip + Prominent My Charts Button */}
@@ -257,16 +274,16 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-[#8C5618] dark:text-[#E4B872]">
-              #1 Career Match
+              Career paths
             </span>
             <TrendingUp className="w-4 h-4 text-[#8C5618] dark:text-[#E4B872]" />
           </div>
           <div>
             <p className="mt-1 text-base sm:text-xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA] leading-tight">
-              {topCareerMode.shortLabel} · <span className="font-mono">{topCareerMode.score}%</span>
+              {careerLabel}
             </p>
             <p className="text-[11px] text-[#534941] dark:text-[#CFC6BC] mt-0.5 truncate">
-              {wealth.careerVerdict.bestField}
+              {limited ? 'Review birth details' : comparison.marginNote}
             </p>
           </div>
         </SpotlightCard>
@@ -301,7 +318,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
           </div>
           <div className="space-y-2">
             <p className="mt-1 text-base sm:text-xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA] leading-tight">
-              <span className="font-mono">{completedHabitsCount}/{habits.length}</span> done
+              {habits.length ? <><span className="font-mono">{completedHabitsCount}/{habits.length}</span> done</> : 'No habits yet'}
             </p>
             <div className="h-1.5 rounded-full bg-black/8 dark:bg-white/10 overflow-hidden">
               <div
@@ -371,7 +388,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
               Body & Habit Check-In
             </h2>
             <p className="text-xs sm:text-sm text-[#786D63] dark:text-[#9E938A]">
-              {wellness.checkInConfirmed === false
+              {limited ? 'Record your sleep, mood and activity for your own reference.' : wellness.checkInConfirmed === false
                 ? 'Review the starting values below. Your score uses only your chart until you confirm.'
                 : 'Your check-in is included in today’s score. Changes update it automatically.'}
             </p>
@@ -507,7 +524,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
             </div>
           </SpotlightCard>
         </div>
-        {wellness.checkInConfirmed === false && (
+        {wellness.checkInConfirmed !== true && (
           <button className="astro-button" type="button" onClick={() => onUpdateWellness({checkInConfirmed: true})}>
             <Check size={16}/> Confirm check-in
           </button>
@@ -536,7 +553,7 @@ export const TodaySanctuaryView: React.FC<TodaySanctuaryViewProps> = ({
                 Daily Habits & Gentle Remedies
               </div>
               <h2 className="text-2xl font-display font-semibold text-[#241F1C] dark:text-[#F5F0EA] mt-0.5">
-                Rituals ({completedHabitsCount}/{habits.length})
+                Rituals {habits.length>0 && <>({completedHabitsCount}/{habits.length})</>}
               </h2>
             </div>
             <button

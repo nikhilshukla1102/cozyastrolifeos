@@ -15,7 +15,7 @@ export const StrengthsYogasView: React.FC<StrengthsYogasViewProps> = ({ chart })
       <section className="space-y-4">
         <div>
           <h2 className="text-3xl font-display font-semibold text-[#26211D] dark:text-[#F3EEE7]">
-            Planetary Strengths (Shadbala)
+            Estimated planetary strengths (Shadbala)
           </h2>
           <p className="text-sm text-[#584E45] dark:text-[#CEC5BB] mt-1">
             Six-fold classical planetary balance measured in Rupas (60 Shashtiamshas = 1 Rupa).
@@ -163,14 +163,13 @@ export const StrengthsYogasView: React.FC<StrengthsYogasViewProps> = ({ chart })
         )}
       </section>
 
-      {/* Free Rule-Based Traditional Interpretations */}
-      <section className="space-y-4">
+      {!!chart.interpretations.length && <section className="space-y-4">
         <div>
           <h2 className="text-2xl font-display font-semibold text-[#26211D] dark:text-[#F3EEE7]">
             Personal Reading Summary
           </h2>
           <p className="text-sm text-[#584E45] dark:text-[#CEC5BB] mt-1">
-            Created locally from your exact placements, strengths, and current life chapter.
+            Based on natal positions, estimated strengths and the current period. Open Life report for the full reading.
           </p>
         </div>
 
@@ -187,6 +186,7 @@ export const StrengthsYogasView: React.FC<StrengthsYogasViewProps> = ({ chart })
                 {item.summary}
               </p>
               <div className="pt-3 border-t border-[var(--border-hairline)] text-xs text-[#7C7166] dark:text-[#A1968C] space-y-1">
+                {!!item.conflictingFactors.length && <div>Consider · {item.conflictingFactors.join(' · ')}</div>}
                 <div>From: {item.triggeredBy.join(' · ')}</div>
                 {item.supportingFactors.length > 0 && (
                   <div>Supporting: {item.supportingFactors.join(' · ')}</div>
@@ -195,7 +195,7 @@ export const StrengthsYogasView: React.FC<StrengthsYogasViewProps> = ({ chart })
             </article>
           ))}
         </div>
-      </section>
+      </section>}
     </div>
   );
 };

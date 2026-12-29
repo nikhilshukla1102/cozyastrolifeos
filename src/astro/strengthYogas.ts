@@ -66,7 +66,7 @@ export function computeShadbala(
   const moon = byId.get('Moon');
 
   const utcHour = utcDate.getUTCHours() + utcDate.getUTCMinutes() / 60;
-  const isDay = sun ? sun.houseNumber >= 7 && sun.houseNumber <= 12 : utcHour >= 6 && utcHour <= 18;
+  const isDay = sun ? signedDelta(sun.siderealLongitude,ascSidereal) < 0 : utcHour >= 6 && utcHour <= 18;
 
   return SEVEN_GRAHAS.map((id) => {
     const p = byId.get(id)!;

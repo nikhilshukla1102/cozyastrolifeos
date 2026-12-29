@@ -49,6 +49,7 @@ interface PlannerHubViewProps {
   onAutoPopulateYear: (plan: YearAutoPlan) => number;
   onOpenTiming: (date: string) => void;
   initialMode?: PlannerMode;
+  initialDate:string;
 }
 
 
@@ -69,7 +70,7 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
   onMoveOverdueToToday,
   onAutoPopulateYear,
   onOpenTiming,
-  initialMode = 'todos',
+  initialMode = 'todos', initialDate,
 }) => {
   const [mode, setMode] = useState<PlannerMode>(initialMode);
   const [selectedMonth, setSelectedMonth] = useState<number>(
@@ -84,8 +85,10 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDate, setEditDate] = useState(todayYmd);
-  const [weekStart, setWeekStart] = useState(todayYmd);
-  const [selectedWeekDay, setSelectedWeekDay] = useState(todayYmd);
+  const [weekStart, setWeekStart] = useState(initialDate);
+  const [selectedWeekDay, setSelectedWeekDay] = useState(initialDate);
+  const limited=chart.reliability.limited;
+  function openWeek(date:string){setWeekStart(date);setSelectedWeekDay(date);setMode('weekly');window.scrollTo(0,0)}
   const weeklyPlan = useMemo(() => computeWeeklyCosmicPlan(weekStart, chart, settings), [weekStart, chart, settings]);
   const moveWeek = (delta: number) => {
     const next = delta === 0 ? todayYmd : new Date(Date.parse(weekStart) + delta * 86400000).toISOString().slice(0,10);
@@ -184,7 +187,7 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div>
             <h1 className="text-2xl sm:text-3xl font-display font-semibold">Cosmic planner</h1>
-            <p className="astro-meta">{RASHIS[chart.ascendantSignIndex].name} rising · {chart.planets.find(p => p.id === 'Moon')?.signName} Moon</p>
+            <p className="astro-meta">{limited?'Calendar prompts':RASHIS[chart.ascendantSignIndex].name+' rising · '+chart.planets.find(p => p.id === 'Moon')?.signName+' Moon'}</p>
           </div>
           <PlanButton date={mode === 'weekly' ? selectedWeekDay : mode === 'monthly' ? monthDefault : todayYmd}
             onSave={(title, category, date) => {
@@ -203,12 +206,12 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
         </div>
         {mode !== 'todos' && (
           <details className="astro-meta">
-            <summary>How this reading works · {chart.profile.timezoneId}</summary>
-            <p className="mt-2">We compare the sky at local noon with your D1 whole-sign houses, natal Moon, house rulers, strength ratios and Vimshottari periods. Each score blends these factors with transiting planets and the Ashtakavarga points in their signs. Month scores average all dates. Times use your birthplace. Changes are dated by the first noon that shows them.</p>
+            <summary>How this reading works · {(chart.profile.planningPlace??chart.profile).timezoneId}</summary>
+            <p className="mt-2">We compare the sky at local noon with your D1 whole-sign houses, natal Moon, house rulers, strength ratios and Vimshottari periods. Each score blends these factors with transiting planets and the Ashtakavarga points in their signs. Month scores average all dates. Times use your planning location. Sign and motion changes are refined between daily samples. Shadbala is estimated.</p>
             <p className="mt-1">Scores are interpretive planning guides on a 1–5 scale. They do not measure the probability of an event.</p>
           </details>
         )}
-        {chart.profile.unknownBirthTime && <p className="astro-meta">Birth time is unknown. Houses and dasha timing use a noon estimate.</p>}
+
       </header>
 
       {mode === 'todos' && (
@@ -411,7 +414,7 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
             </div>
             <button className="astro-icon" aria-label="Next week" onClick={() => moveWeek(7)}><ChevronRight size={17}/></button>
           </div>
-          <div className="astro-card cozy-tone-lavender">
+          {!limited && <div className="astro-card cozy-tone-lavender">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="astro-kicker">Week ahead</span>
               <h2 className="text-xl font-display font-semibold">{weeklyPlan.weekTheme}</h2>
@@ -428,7 +431,7 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
 
           <div className="grid grid-cols-7 gap-1 sm:gap-2">
             {weeklyPlan.days.map(d => {
@@ -451,7 +454,8 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
                 <p className="astro-kicker">{day.shortDay} {day.dayNum} · {day.moonPhaseLabel}</p>
                 <h3 className="font-display text-xl font-semibold mt-1">{day.reading.topic}</h3>
               </div>
-              <Scores scores={day.reading.scores} details={day.reading.scoreDetails}/>
+              {!limited && <Scores scores={day.reading.scores} details={day.reading.scoreDetails}/>}
+              {yearPlan.months.flatMap(m=>m.changes).concat(yearPlan.followingChanges).filter(e=>e.date===day.dateYmd).map(e=><p key={e.iso+e.title} className="astro-meta">{e.time} · {e.title}</p>)}
               <p className="astro-copy">{day.reading.interpretation}</p>
               <div className="space-y-1">
                 <p className="text-sm font-semibold">{day.leanInto}</p>
@@ -490,7 +494,7 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
             <select className="astro-small" value={year} aria-label="Plan year" onChange={e => onChangeYear(Number(e.target.value))}>
               {Array.from({length: 12}, (_,i) => Number(todayYmd.slice(0,4))-3+i).map(y => <option key={y}>{y}</option>)}
             </select>
-            {mode === 'year' && <button type="button" disabled={yearPlan.year !== year} onClick={handleAutoPlanClick} className="astro-small"><Wand2 size={14}/> Auto-plan {year}</button>}
+            {mode === 'year' && !limited && <button type="button" disabled={yearPlan.year !== year} onClick={handleAutoPlanClick} className="astro-small"><Wand2 size={14}/> Auto-plan {year}</button>}
             {mode === 'monthly' && <select className="astro-small" value={selectedMonth} aria-label="Plan month" onChange={e => setSelectedMonth(Number(e.target.value))}>
               {yearPlan.months.map(m => <option key={m.monthIndex} value={m.monthIndex}>{m.monthName}</option>)}
             </select>}
@@ -502,10 +506,12 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
               <article className="astro-card cozy-tone-honey">
                 <h2 className="font-display text-xl font-semibold">{yearPlan.headline}</h2>
                 <p className="astro-copy">{yearPlan.overview}</p>
-                <p className="astro-meta">Auto-plan adds the first remaining suggested action in each month.</p>
+                {!limited && <p className="astro-meta">Auto-plan adds the first remaining suggested action in each month.</p>}
+                {yearPlan.months.flatMap(m=>m.changes).filter(e=>e.kind==='period'||e.kind==='ingress' && ['Jupiter','Saturn','Rahu'].includes(e.planet)).map(e=>
+                  <button key={e.iso+e.title} className="reading-choice" onClick={()=>openWeek(e.date)}>{e.date} · {e.title}<ChevronRight size={14}/></button>)}
               </article>
               <div className="grid gap-3 sm:grid-cols-2">
-                {yearPlan.yearGoalsSuggested.map(q => (
+                {!limited && yearPlan.yearGoalsSuggested.map(q => (
                   <article key={q.quarter} className="astro-card glass-panel">
                     <p className="astro-kicker">{q.quarter} · {q.focus}</p>
                     <h3 className="font-display font-semibold text-lg">{q.title}</h3>
@@ -531,7 +537,7 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
                 <p className="astro-kicker">{activeMonth.monthName} {year} · {activeMonth.overallTag}</p>
                 <h2 className="font-display text-2xl font-semibold">{activeMonth.theme}</h2>
                 <p className="astro-copy">{activeMonth.solarReading}</p>
-                <Scores details={activeMonth.scoreDetails} scores={{money:activeMonth.wealthScore, career:activeMonth.careerScore, relationships:activeMonth.relationshipScore, health:activeMonth.energyScore}}/>
+                {!limited && <Scores details={activeMonth.scoreDetails} scores={{money:activeMonth.wealthScore, career:activeMonth.careerScore, relationships:activeMonth.relationshipScore, health:activeMonth.energyScore}}/>}
                 <p className="astro-meta">Averages across {activeMonth.dayCount} dates · New Moon {activeMonth.newMoonDate || '—'} · Full Moon {activeMonth.fullMoonDate || '—'}</p>
               </article>
               <div className="grid gap-4 lg:grid-cols-2 items-start">
@@ -542,20 +548,21 @@ export const PlannerHubView: React.FC<PlannerHubViewProps> = ({
                       {suggestion(activeMonth.suggestedTasks[i], 'Monthly plan')}
                       <p className="astro-copy">{h.reading.interpretation}</p>
                       <Evidence reading={h.reading}/>
+                      <button className="astro-small" onClick={()=>openWeek(h.dateYmd)}>Open week <ChevronRight size={13}/></button>
                     </div>
                   ))}
                 </article>
                 <div className="space-y-4">
-                  <article className="astro-card cozy-tone-sage">
+                  {!limited && <article className="astro-card cozy-tone-sage">
                     <h3 className="font-display font-semibold text-lg">Strongest focus</h3>
                     <p className="astro-copy">{activeMonth.bestFor}</p>
                     <h3 className="font-display font-semibold text-lg">Leave room for review</h3>
                     <p className="astro-copy">{activeMonth.cautionNote}</p>
                     <Evidence reading={activeMonth.reviewDay.reading}/>
-                  </article>
+                  </article>}
                   <article className="astro-card glass-panel">
                     <h3 className="font-display font-semibold text-lg">Transit and period changes</h3>
-                    {activeMonth.events.map(event => <p key={event} className="astro-copy">{event}</p>)}
+                    {activeMonth.changes.filter(e=>e.planet!=='Moon'||e.kind==='period').map(e=><button className="reading-choice" key={e.iso+e.title} onClick={()=>openWeek(e.date)}>{e.date} · {e.time} · {e.title}<ChevronRight size={14}/></button>)}
                   </article>
                 </div>
               </div>

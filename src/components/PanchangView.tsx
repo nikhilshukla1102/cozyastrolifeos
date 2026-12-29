@@ -1,3 +1,5 @@
+import { planningClock } from '../astro/chartGuidance';
+import { birthplaceTimezone } from '../astro/birthplace';
 import React, { useMemo, useState } from 'react';
 import { computePanchang } from '../astro/panchang';
 import { computeTransits } from '../astro/engine';
@@ -12,23 +14,14 @@ interface PanchangViewProps {
 }
 
 export const PanchangView: React.FC<PanchangViewProps> = ({ activeProfile, settings }) => {
-  const [dateYmd, setDateYmd] = useState(() => new Date().toISOString().slice(0, 10));
-  const [selectedCityIdx, setSelectedCityIdx] = useState(-1); // -1 uses activeProfile location
-
-  const loc =
-    selectedCityIdx >= 0
-      ? {
-          placeName: DEFAULT_CITIES[selectedCityIdx].name,
-          latitude: DEFAULT_CITIES[selectedCityIdx].latitude,
-          longitude: DEFAULT_CITIES[selectedCityIdx].longitude,
-          utcOffsetMinutes: DEFAULT_CITIES[selectedCityIdx].utcOffsetMinutes,
-        }
-      : {
-          placeName: activeProfile.placeName,
-          latitude: activeProfile.latitude,
-          longitude: activeProfile.longitude,
-          utcOffsetMinutes: activeProfile.utcOffsetMinutes,
-        };
+  const [dateYmd, setDateYmd] = useState(() => planningClock(activeProfile).localDate(new Date()));
+  const [selectedCityIdx, setSelectedCityIdx] = useState(-1);
+  const planningPlace = activeProfile.planningPlace ?? activeProfile;
+  const city = DEFAULT_CITIES[selectedCityIdx];
+  const place = city ? {...city,placeName:city.name} : planningPlace;
+  const zone = city ? birthplaceTimezone(place,dateYmd,'12:00') : planningPlace;
+  const clock = planningClock({...activeProfile, planningPlace:{...place,...zone}});
+  const loc = {...place,utcOffsetMinutes:clock.offsetAt(clock.noon(dateYmd))};
 
   const panchang = useMemo(
     () =>
@@ -44,8 +37,8 @@ export const PanchangView: React.FC<PanchangViewProps> = ({ activeProfile, setti
   );
 
   const transits = useMemo(
-    () => computeTransits(new Date(`${dateYmd}T12:00:00Z`), settings, 0),
-    [dateYmd, settings]
+    () => computeTransits(clock.noon(dateYmd), settings, 0),
+    [dateYmd, settings, loc.utcOffsetMinutes]
   );
 
   return (
@@ -56,7 +49,7 @@ export const PanchangView: React.FC<PanchangViewProps> = ({ activeProfile, setti
             Today’s Sky Almanac (Panchang)
           </h2>
           <p className="text-sm text-[#584E45] dark:text-[#CEC5BB] mt-1">
-            Sunrise, lunar phase, auspicious hours, and live planetary positions for {loc.placeName}.
+            Sunrise, lunar phase, auspicious hours, and local noon planetary positions for {loc.placeName}.
           </p>
         </div>
 
@@ -65,7 +58,7 @@ export const PanchangView: React.FC<PanchangViewProps> = ({ activeProfile, setti
             type="date"
             aria-label="Select Panchang date"
             value={dateYmd}
-            onChange={(e) => setDateYmd(e.target.value)}
+            onChange={(e) => e.target.value && setDateYmd(e.target.value)}
             className="px-3.5 py-2 rounded-full border border-[var(--border-hairline)] bg-[#FFFDF9] dark:bg-[#1F1B29] text-xs font-mono text-[#26211D] dark:text-[#F3EEE7]"
           />
           <select
@@ -74,7 +67,7 @@ export const PanchangView: React.FC<PanchangViewProps> = ({ activeProfile, setti
             onChange={(e) => setSelectedCityIdx(Number(e.target.value))}
             className="px-3.5 py-2 rounded-full border border-[var(--border-hairline)] bg-[#FFFDF9] dark:bg-[#1F1B29] text-xs text-[#26211D] dark:text-[#F3EEE7] cursor-pointer"
           >
-            <option value={-1}>Active Chart: {activeProfile.placeName.split(',')[0]}</option>
+            <option value={-1}>Planning city · {planningPlace.placeName.split(',')[0]}</option>
             {DEFAULT_CITIES.map((c, idx) => (
               <option key={c.name} value={idx}>
                 {c.name}
