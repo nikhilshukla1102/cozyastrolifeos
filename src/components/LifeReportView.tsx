@@ -1,4 +1,5 @@
 import { KundaliChat } from './KundaliChat';
+import { ReportLibrary } from './ReportLibrary';
 import { ReadingDate } from './ReadingDate';
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
@@ -10,7 +11,7 @@ import type { FullChartResult } from '../astro/types';
 import type { DailyWellnessLog, PlannerTask, YearAutoPlan } from '../astro/plannerTypes';
 import { PlanButton } from './PlanButton';
 
-type Mode = 'Report'|'Ask'|'Journal';
+type Mode = 'Report'|'Ask'|'Journal'|'PDFs';
 export interface ReportProps {
   chart:FullChartResult; today:string; plan:YearAutoPlan; initialAsk:boolean;
   work:WorkContext; onWork:(value:WorkContext)=>void;
@@ -88,6 +89,8 @@ export function LifeReportView(props:ReportProps) {
   const year=+date.slice(0,4);
   const [mode,setMode]=useState<Mode>(initialAsk?'Ask':'Report');
   const [yearMode,setYearMode]=useState(false);
+  const [forecastStart,startForecast]=useState<{year:number;focus?:string}>();
+  function openForecast(year:number,focus?:string){startForecast({year,focus});setMode('PDFs')}
   const [selected,select]=useState('career');
   const readings=useMemo(()=>buildLifeReport(chart,date,plan,work,{wellnessMap,tasks}),[chart,date,plan,work,wellnessMap,tasks]);
   const place=chart.profile.planningPlace??chart.profile;
@@ -118,14 +121,19 @@ export function LifeReportView(props:ReportProps) {
         <p className="text-xs tracking-widest uppercase text-[#f1d49e]">{label}</p>
         <h2 className="font-display font-semibold text-3xl sm:text-4xl">Life report</h2>
         <p className="text-sm text-[#eee9fd]">{readings.length} chapters · {place.placeName.split(',')[0]}</p>
-        <button type="button" disabled={!ready} className="astro-small mt-2" onClick={()=>window.print()}><Printer size={14}/> Print / Save PDF</button>
+        <div className="flex gap-2 flex-wrap">
+          <button type="button" className="astro-small" onClick={()=>openForecast(year)}>Five-year forecast <ChevronRight size={14}/></button>
+          <button type="button" disabled={!ready} className="astro-small" onClick={()=>window.print()}><Printer size={14}/> Print / Save PDF</button>
+        </div>
       </div>
     </section>}
-    <nav aria-label="Reading views" className="astro-segments grid grid-cols-3 max-w-xl">
-      {(['Report','Ask','Journal'] as const).map((v,i)=>{const Icon=[BookOpen,MessageCircleQuestion,NotebookPen][i];
-        return <button type="button" key={v} aria-pressed={mode===v} onClick={()=>{setMode(v);setYearMode(false)}} className="flex items-center justify-center gap-1.5"><Icon size={14}/>{v}</button>})}
+    <nav aria-label="Reading views" className="astro-segments grid grid-cols-4 max-w-xl">
+      {(['Report','Ask','PDFs','Journal'] as const).map((v,i)=>{const Icon=[BookOpen,MessageCircleQuestion,Printer,NotebookPen][i];
+        return <button type="button" key={v} aria-pressed={mode===v} onClick={()=>{setMode(v);setYearMode(false);startForecast(undefined)}} className="flex items-center justify-center gap-1.5"><Icon className="hidden sm:block" size={14}/>{v}</button>})}
     </nav>
-    {mode==='Journal'? <Notes entries={journal} set={setJournal}/> : mode==='Ask'? <KundaliChat {...props} initialTopic={selected} yearMode={yearMode}/> : <>
+    {mode==='PDFs'?<ReportLibrary key={chart.profile.id} {...props} start={forecastStart?.year} focus={forecastStart?.focus} auto={forecastStart!==undefined}/>:
+      mode==='Journal'? <Notes entries={journal} set={setJournal}/> : mode==='Ask'? <KundaliChat {...props} openForecast={openForecast} initialTopic={selected} yearMode={yearMode}/> : <>
+      <button className="reading-choice" onClick={()=>setMode('PDFs')}>Choose Kundli reports for PDF <ChevronRight size={15}/></button>
       <ReadingDate day={date} change={setDate} zone={zone} today={today}/>
       <button type="button" className="reading-choice" onClick={()=>{setYearMode(true);setMode('Ask')}}>Full {year} reading · {r.title} <ChevronRight size={15}/></button>
       {mode==='Report' && <label className="lg:hidden block astro-kicker">Choose a life area

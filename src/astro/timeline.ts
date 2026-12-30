@@ -42,7 +42,7 @@ export function timelineFor(c: FullChartResult, year: number) {
       }
     }
   }
-  type Sample = {instant:Date; sky:PlanetPosition[]};
+  type Sample = {instant:Date; sky:Pick<PlanetPosition,'id'|'signIndex'|'dignity'|'isRetrograde'>[]};
   function scan(a: Sample, b: Sample) {
     for (const [i,p] of b.sky.entries()) {
       if (p.dignity === 'Outer') continue;
@@ -65,4 +65,24 @@ export function timelineFor(c: FullChartResult, year: number) {
     }
   }
   return {events,scan};
+}
+
+// Use the same crossing refinement as the daily planner without calculating
+// thousands of irrelevant Moon events or building a full planner per year.
+export function slowChanges(c:FullChartResult,year:number,from:number,until:number) {
+  const {events,scan}=timelineFor(c,year);
+  const sample=(ms:number)=>({
+    instant:new Date(ms),
+    sky:(['Jupiter','Saturn'] as const).map(id=>{
+      const p=position(ms,id,c);
+      return {id,signIndex:p.sign,isRetrograde:p.retro,dignity:'Neutral' as const};
+    })
+  });
+  let prev=sample(from);
+  for(let t=from;t<until;t+=86400000){
+    const next=sample(Math.min(until-1,t+86400000));
+    scan(prev,next);
+    prev=next;
+  }
+  return events.filter(e=>e.kind!=='period').sort((a,b)=>a.iso.localeCompare(b.iso));
 }

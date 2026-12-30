@@ -428,6 +428,21 @@ button:not(:disabled), summary { cursor: pointer; }
   .life-report .astro-card {padding:1rem;}
 }
 .print-life {display:none;}
+.report-action {position:sticky;top:5rem;z-index:8;padding:.65rem .8rem;border-radius:20px;display:flex;gap:.5rem;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface-strong);}
+.report-library {min-width:0;overflow-wrap:anywhere;scroll-margin-top:9rem;}
+.report-library .report-action {background:var(--surface-strong);backdrop-filter:blur(20px);box-shadow:0 4px 18px #170c2514;}
+.report-library .report-option {scroll-margin-top:10rem;}
+.report-library fieldset {min-inline-size:0;}
+.report-library button:disabled {opacity:.5;cursor:default;}
+.report-library button[aria-pressed=true] {background:var(--accent);color:var(--surface-strong);}
+.report-option {border:1px solid var(--border-hairline);padding:.85rem;border-radius:15px;display:flex;align-items:flex-start;gap:.65rem;cursor:pointer;font-size:.85rem;}
+.report-option input {flex:none;accent-color:var(--accent);width:1rem;height:1rem;margin-top:.16rem;}
+.report-option:has(:checked) {border-color:var(--accent);background:var(--tone-lavender);}
+.report-option strong {display:block;margin-bottom:.2rem;font-weight:650;}
+@media print {
+  .report-print article {break-before:page;}
+  .report-print article section {break-inside:avoid;margin-top:10pt;}
+}
 @media print {
   body:has(.print-life) #root { display:none !important; }
   body:has(.print-life) {background:white !important; color:#201928 !important;}

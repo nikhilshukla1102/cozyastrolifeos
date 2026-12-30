@@ -8,6 +8,7 @@ import {installedModel,classifyQuestion} from '../astro/localTopic';
 import {loadPlan} from '../useYearPlan';
 import {DateField,YearInput} from './ReadingDate';
 import {PlanButton} from './PlanButton';
+import {fiveYearQuery} from '../astro/reportBook';
 import type {ReportProps} from './LifeReportView';
 
 type Turn={assisted?:boolean;request:Request;answers:Forecast[];work:WorkContext};
@@ -82,7 +83,7 @@ function Answer({item,props,work}:{item:Forecast;props:ReportProps;work:WorkCont
   </article>;
 }
 
-export function KundaliChat(props:ReportProps & {initialTopic:string;yearMode:boolean}){
+export function KundaliChat(props:ReportProps & {initialTopic:string;yearMode:boolean;openForecast:(year:number,focus?:string)=>void}){
   const {chart,today,date,setDate,plan,work,onWork}=props;
   const zone=(chart.profile.planningPlace??chart.profile).timezoneId;
   const [turns,setTurns]=useState<Turn[]>(()=>memory.get(chart)??[]);
@@ -110,6 +111,11 @@ export function KundaliChat(props:ReportProps & {initialTopic:string;yearMode:bo
   async function ask(question:string,fromTopic=false){
     if(!question.trim())return;
     cancel();setError('');
+    const report=!fromTopic&&fiveYearQuery(question,year);
+    if(report){
+      props.openForecast(report.year,report.focus);
+      return;
+    }
     const controller=new AbortController();
     pending.current=controller;
     try{
@@ -176,6 +182,7 @@ export function KundaliChat(props:ReportProps & {initialTopic:string;yearMode:bo
         {date!==today&&<button type="button" className="astro-small" onClick={()=>{cancel();setDate(today);setKind('day')}}>Use today</button>}
       </div>
       {kind==='return'&&<p className="astro-meta">Varshaphal runs from the Sun’s return to its birth longitude until the next return. Annual houses use your planning location.</p>}
+      <button type="button" className="reading-choice" onClick={()=>props.openForecast(year)}>Five-year forecast · {year} – {year+4} <ChevronRight size={15}/></button>
       <div className="flex flex-wrap gap-2">
         <select className="reading-field flex-1 min-w-[9rem]" aria-label="Reading topic" value={topic} onChange={e=>{cancel();pick(e.target.value)}}>
           {chapters.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}

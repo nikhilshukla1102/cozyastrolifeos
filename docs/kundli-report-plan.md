@@ -1,0 +1,17 @@
+# Kundli reports · gap review and implementation plan
+
+The main need is a reading that explains what changes across time, which factors disagree, and what someone could do next. Never infer real-world accuracy from the number of rules.
+
+| Phase | Gap in the existing app | Work and acceptance check |
+| --- | --- | --- |
+| 1 · Rules | A year can be treated as its opening day. Three dasha names appear without their interaction. | Use overlapping subperiods and slower transit changes. Add the VedAstro pair table, bindu interpretation and ascendant lookup. Show the actual data behind each interpretation. Check boundaries, signs, missing birth times and conflicting signals. |
+| 2 · Life and time | Chapters and individual questions require many separate visits. The year chooser has no five-year comparison. | Offer a lifetime overview, custom calendar year and five consecutive calendar years. Include seven areas per year, local dates, age, planetary strength, every smaller period, Jupiter and Saturn changes and an action to consider. Compare different profiles and years. |
+| 3 · Topics | Several relationship questions receive the same generic answer. There is no combined report picker. | Give each topic a separate calculation and explain its limitations. Use individual or combined selection. Keep financial, medical and relationship decisions with the reader. Address mortality through the traditional eighth house and preparedness. No inferred death, diagnoses, divorce odds or guaranteed wedding ages. |
+| 4 · Delivery | Printing a single view is the only export option. | Generate a paginated, private PDF on the device with clear calculation settings, date scope and source notes. Test a single section, complete bundle, offline use, cancellation and small screens. Exclude journal entries and unrelated profiles. |
+
+## Source decisions
+
+- [VedAstro](https://github.com/VedAstro/VedAstro/tree/4d14da8ae07560d5a4d8ba95ea6f5f5cf997e298) separates rule descriptions from dated calculations. Port only three rules from [VimshottariDasa](https://github.com/VedAstro/VedAstro/blob/4d14da8ae07560d5a4d8ba95ea6f5f5cf997e298/Library/Logic/Calculate/VimshottariDasa.cs), [Algorithms](https://github.com/VedAstro/VedAstro/blob/4d14da8ae07560d5a4d8ba95ea6f5f5cf997e298/Library/Logic/Algorithms.cs) and [Core](https://github.com/VedAstro/VedAstro/blob/4d14da8ae07560d5a4d8ba95ea6f5f5cf997e298/Library/Logic/Calculate/Core.cs). Preserve the MIT notice. Use original explanatory copy. The pair labels and bindu scale are traditional interpretations, never probabilities.
+- Keep the existing ephemeris, time zones, divisional charts, dasha boundaries, Ashtakavarga, estimated strength, Rashisvara transit rules and Jyotish house links. A remote API, second chart engine and downloaded personal profiles are unnecessary.
+- [GrahaDisha’s public five-year description](https://grahadisha.com/future-prediction) and [report catalogue](https://grahadisha.com/premium-kundli) inform scope. Use original layouts and text. The paid content and private algorithm were not inspected. No payment or signup is required.
+- Treat life events as questions for reflection. A [longitudinal study of marriage and divorce](https://link.springer.com/article/10.1186/s41118-020-00103-5) found no consistent support for the compatibility claims it tested. It does not test this particular Jyotish engine. Validate the arithmetic separately from real-world usefulness. Compare saved forecasts with outcomes, including misses.

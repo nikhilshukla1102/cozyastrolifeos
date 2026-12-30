@@ -126,13 +126,13 @@ export interface Finding {
   status:'Supported'|'Mixed'|'Limited timing'; date:string; until:string; basis:string;
 }
 
-export function buildLifeReport(chart:FullChartResult, date:string, plan:YearAutoPlan, context:WorkContext='Exploring', routine?:RoutineContext): Finding[] {
+export function buildLifeReport(chart:FullChartResult, date:string, plan:YearAutoPlan|undefined, context:WorkContext='Exploring', routine?:RoutineContext): Finding[] {
   const clock=planningClock(chart.profile);
   const instant=clock.noon(date);
   const natal=chart.planets.filter(p=>p.dignity!=='Outer');
   const period=periodAt(chart,instant);
   const sky=computeTransits(instant,chart.settings,chart.ascendantSignIndex).planets;
-  const changes=plan.months.flatMap(m=>m.changes).concat(plan.followingChanges).filter(c=>c.iso>instant.toISOString());
+  const changes=plan?plan.months.flatMap(m=>m.changes).concat(plan.followingChanges).filter(c=>c.iso>instant.toISOString()):[];
   const traits=natalTraits(chart);
   const verdict=computeCareerPathVerdict(chart);
   const aspects=chartAspects(chartBodies(chart.divisionalCharts.D1,chart.planets,[]),false);
@@ -203,7 +203,7 @@ export function buildLifeReport(chart:FullChartResult, date:string, plan:YearAut
     const phase=period.lords.at(-1);
     if(phase)summary=outlook(id,phase).possibility+' '+summary;
     return {...common,headline,summary,status,evidence,changes:window, timing,
-      basis:divisionOK ? 'D1 + '+division : 'D1', until:window[0]?.date ?? (plan.year+1)+'-02-15',
+      basis:divisionOK ? 'D1 + '+division : 'D1', until:window[0]?.date ?? (plan?(plan.year+1)+'-02-15':date),
       caution:(tension ? 'Watch for '+talent[key][1].toLowerCase()+'. ' : '')+caution,
       action:prompt};
   });

@@ -10,6 +10,7 @@ import type { FullChartResult } from './types';
 import type { YearAutoPlan } from './plannerTypes';
 import { gochara,lordRole,transitWeight } from './readingRules';
 import { outlook,relevantHouses } from './forecastText';
+import { pairReading,transitBindu } from './vedAstro';
 import { plusDays,type Request,type Window } from './readingRequest';
 
 type Chart=FullChartResult;
@@ -19,7 +20,7 @@ export type Forecast={
   next?:string;anchor:string;dominant:string;planDay:string;
 };
 const dayMs=86400000;
-const firstDay=(c:Chart,date:string)=>{
+export const firstDay=(c:Chart,date:string)=>{
   const clock=planningClock(c.profile);
   // Find the first local instant, including a DST transition at midnight.
   let lo=clock.noon(date).getTime()-2*dayMs,hi=lo+3*dayMs;
@@ -83,7 +84,7 @@ export function forecastYears(c:Chart,r:Request){
   return [...years];
 }
 
-function periodRows(c:Chart,from:number,until:number,topic:string,related:number[]){
+export function periodRows(c:Chart,from:number,until:number,topic:string,related:number[]){
   const clock=planningClock(c.profile);
   const stages:Stage[]=[];
   if(c.reliability.approximate)return stages;
@@ -176,7 +177,8 @@ export function makeForecasts(c:Chart,req:Request,plans:YearAutoPlan[],work:Work
         'This date falls outside your calculated Vimshottari periods.';
       const coverage=!c.reliability.approximate&&(from<Date.parse(c.utcIso)||until>Date.parse(c.vimshottariDashas.at(-1)!.endDate))?
         ['Only the part inside your calculated lifetime periods is shown.']:[];
-      steps.push({title:'Which dashas are active?',body:[dashaText,...dashaRoles.map(r=>r.description),...coverage]});
+      const pair=pairReading(active.lords);
+      steps.push({title:'Which dashas are active?',body:[dashaText,...(pair?[pair]:[]),...dashaRoles.map(r=>r.description),...coverage]});
       if(solar){
         const annualLord=RASHIS[(solar.asc+house-1)%12].lord;
         const placement=solar.planets.find(p=>p.id===annualLord)!;
@@ -185,7 +187,8 @@ export function makeForecasts(c:Chart,req:Request,plans:YearAutoPlan[],work:Work
       const transitLines=scored.slice(0,2).map(({p})=>{
         const rule=gochara(c,p);
         const sign=p.id+' is '+(p.isRetrograde&&p.dignity!=='Node'?'retrograde ':'')+'in '+p.signName+(limited?'':' · H'+p.houseNumber+' from the ascendant')+'.';
-        return sign+(rule&&!limited?' Counted from the birth Moon, this is H'+rule.fromMoon+', a '+(rule.supportive?'supportive':'more demanding')+' transit in the traditional gochara rule.'+(rule.points!=null?' Ashtakavarga · '+rule.points+' of 8 points.':''):'');
+        const bindu=transitBindu(c,p.id,p.signIndex);
+        return sign+(rule&&!limited?' Counted from the birth Moon, this is H'+rule.fromMoon+', a '+(rule.supportive?'supportive':'more demanding')+' transit in the traditional gochara rule.'+(bindu?' Ashtakavarga · '+bindu.points+' of 8 points, '+bindu.tone+' on the VedAstro scale.':''):'');
       });
       steps.push({title:'Transits at the start',body:transitLines});
       const next=c.reliability.approximate?undefined:c.vimshottariDashas.flatMap(m=>m.children??[]).flatMap(a=>a.children??[]).find(p=>Date.parse(p.startDate)>instant.getTime()&&Date.parse(p.startDate)>=Date.parse(c.utcIso));
