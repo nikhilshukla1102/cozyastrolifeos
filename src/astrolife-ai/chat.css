@@ -1,0 +1,60 @@
+.astro-ai { color:var(--text-primary); min-width:0 }
+.astro-ai button:not(:disabled),.astro-ai summary { cursor:pointer }
+.astro-ai button:disabled { opacity:.52;cursor:default }
+.astro-ai :focus-visible { outline:2px solid var(--accent);outline-offset:2px }
+.ai-mark,.astro-ai .ai-solid,.astro-ai .astro-small[aria-pressed=true],.astro-ai .astro-icon[aria-pressed=true] {
+  background:var(--accent);color:var(--canvas)
+}
+.ai-mark { display:grid;place-items:center;border-radius:16px;width:46px;height:46px }
+.ai-toolbar {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem}
+.ai-layout { display:grid;grid-template-columns:minmax(200px,245px) minmax(0,1fr);gap:1rem }
+.ai-history {max-height:78vh;padding:1rem}
+.ai-history-list {overflow:auto;display:grid;gap:6px;align-content:start}
+.ai-history-list h3 {padding:8px}
+.ai-history-list button {display:grid;text-align:left;gap:4px;padding:10px 12px;min-width:0;border-radius:12px;font-size:.82rem}
+.ai-history-list button span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ai-history-list button small {color:var(--text-secondary)}
+.astro-ai button:not(:disabled):hover {box-shadow:var(--shadow-cozy-hover)}
+.ai-history-list button[aria-pressed=true],.ai-balance {background:var(--accent-soft);color:var(--accent)}
+.ai-balance {margin-top:auto;display:grid;gap:6px;padding:14px;border-radius:14px;text-align:left;font-size:.78rem}
+.astro-ai progress {width:100%;height:8px;accent-color:var(--accent)}
+.ai-conversation {border-radius:22px;min-width:0;overflow:hidden}
+.ai-options,.ai-composer {padding:14px 20px;background:var(--surface)}
+.ai-options {border-bottom:1px solid var(--border-hairline)}
+.ai-feed {overflow-y:auto;height:clamp(310px,40vh,640px);padding:20px;overflow-wrap:anywhere}
+.ai-feed article {max-width:750px;margin:0 auto 20px}
+.ai-feed .astro-icon {width:32px;min-height:32px}
+.ai-question,.ai-answer {white-space:pre-wrap;line-height:1.66;font-size:.94rem}
+.ai-question {max-width:86%;width:fit-content;margin:0 0 18px auto;background:var(--tone-lavender);padding:10px 16px;border-radius:18px 18px 4px 18px}
+.ai-answer {padding:10px 0}
+.ai-welcome {margin:auto;max-width:485px;text-align:center;display:grid;gap:10px;align-content:center;min-height:100%}
+.ai-welcome button {text-align:left;padding:10px 16px;border:1px solid var(--border-hairline);border-radius:16px;font-size:.84rem;background:var(--surface-strong)}
+.ai-welcome button:hover {color:var(--accent);background:var(--accent-soft)}
+.ai-composer {display:grid;gap:10px;border-top:1px solid var(--border-hairline)}
+.ai-composer details p {margin:.6rem 0}
+.ai-notice {padding:10px;border-radius:12px;background:var(--tone-honey);font-size:.86rem}
+.ai-input,.ai-entry {display:flex;align-items:center;border:1px solid var(--border-hairline);border-radius:18px;background:var(--surface-strong);padding:12px;gap:8px;width:100%}
+.ai-entry textarea {flex:1;resize:vertical;min-width:0;max-height:175px;outline:none;font-size:1rem}
+.ai-entry:focus-within {border-color:var(--accent)}
+.ai-entry .astro-icon {align-self:center}
+.astro-ai option {background:var(--canvas);color:var(--text-primary)}
+.ai-metrics {display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ai-metrics div {border-radius:16px;background:var(--accent-soft);padding:16px;font-size:.82rem}
+.ai-metrics b {display:block;font-size:1.55rem;color:var(--accent)}
+.ai-report table {width:100%;font-size:.8rem;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ai-report td,.ai-report th {padding:10px;border-bottom:1px solid var(--border-hairline)}
+@media(max-width:760px){
+  .ai-layout .ai-conversation {scroll-margin:68px 0 80px}
+  .astro-ai .ai-feed {height:clamp(300px,39dvh,520px)}
+  .ai-layout {grid-template-columns:minmax(0,1fr);gap:10px}
+  .ai-history {flex-direction:row;align-items:center;padding:.6rem;gap:6px}
+  .ai-history-list {display:flex;min-width:0;align-items:center;overflow-x:auto}
+  .ai-history-list h3,.ai-history-list p,.ai-balance progress,.ai-balance span {display:none}
+  .ai-history-list button {min-width:115px;width:115px;font-size:.74rem;padding:4px 7px}
+  .ai-balance {padding:6px;flex-shrink:0;font-size:.68rem;max-width:78px;margin:0}
+  .ai-composer,.ai-options,.ai-feed {padding:12px}
+  .ai-metrics div {padding:8px;font-size:.72rem}
+  .ai-metrics b {font-size:1.12rem}
+  .ai-options .astro-small {padding:.36rem .56rem;min-height:34px}
+  .ai-welcome {gap:7px}
+}

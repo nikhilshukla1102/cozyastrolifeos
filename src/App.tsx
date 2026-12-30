@@ -78,6 +78,7 @@ import { PlannerHubView } from './components/PlannerHubView';
 import { WealthDirectionView } from './components/WealthDirectionView';
 import { CozyAstroWordmark } from './components/CozyAstroOrbitLogo';
 import { WelcomeProfileGate } from './components/WelcomeProfileGate';
+const AstroLifeAI = React.lazy(() => import('./astrolife-ai/AstroLifeAI'));
 
 const NavagrahaOrrery3D = React.lazy(async () => {
   const module = await import('./components/NavagrahaOrrery3D');
@@ -87,6 +88,7 @@ const NavagrahaOrrery3D = React.lazy(async () => {
 type PrimaryTab = 'today' | 'planner' | 'timing' | 'wealth' | 'universe';
 type UniverseSubTab =
   | 'report'
+  | 'ai'
   | 'sky'
   | 'charts'
   | 'swot'
@@ -521,6 +523,7 @@ export default function App() {
 
   const universeSubTabs: Array<{ id: UniverseSubTab; label: string }> = [
     { id: 'report', label: 'Life report' },
+    { id: 'ai', label: 'AstroLife AI' },
     { id: 'sky', label: 'Sky & 3D' },
     { id: 'charts', label: 'Birth Chart' },
     { id: 'swot', label: 'SWOT' },
@@ -641,13 +644,19 @@ export default function App() {
 
           {/* Zone 3: Add profile */}
           <div className="flex items-center gap-2 shrink-0">
+            <button type="button" aria-label="Chat with AstroLife AI" title="Chat with AstroLife AI"
+              className="astro-small !px-2 gap-1 md:max-lg:!hidden"
+              onClick={()=>{setUniverseTab('ai');setPrimaryTab('universe');window.scrollTo(0,0)}}>
+              <Sparkles size={15}/><span className="hidden xl:inline">AstroLife</span> AI
+            </button>
             <button
               type="button"
+              aria-label="Add Person"
               onClick={() => setModalOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-full bg-[#3D3160] dark:bg-[#E4B872] text-[#FFFDF9] dark:text-[#120F1C] text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              Add Person
+              <span className="max-[375px]:sr-only">Add Person</span>
             </button>
           </div>
         </div>
@@ -836,6 +845,9 @@ export default function App() {
               </div>
             </div>
 
+            {universeTab==='ai'&&<React.Suspense fallback={<p role="status">Opening AstroLife AI…</p>}>
+              <AstroLifeAI chart={chart} language={language} today={todayYmd} date={selectedDate}/>
+            </React.Suspense>}
             {['dashas','charts','swot'].includes(universeTab)&&<div className="glass-panel rounded-2xl p-3 mb-4">
               <ReadingDate day={selectedDate} today={todayYmd} change={setSelectedDate} zone={(activeProfile.planningPlace??activeProfile).timezoneId}/>
               {universeTab==='charts'&&<p className="astro-meta mt-1">Birth placements stay fixed · Transits {selectedDate===todayYmd?'live':'at local noon'}</p>}

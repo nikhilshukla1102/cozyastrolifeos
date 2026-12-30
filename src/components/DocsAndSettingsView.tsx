@@ -172,7 +172,8 @@ export const DocsAndSettingsView: React.FC<DocsAndSettingsViewProps> = ({
             How It Works &amp; Open-Source Engine
           </h2>
           <p className="text-sm text-[#584E45] dark:text-[#CEC5BB] mt-1">
-            Powered by the MIT-licensed Astronomy Engine — zero paid APIs and fully private in your browser.
+            Your chart is calculated in your browser with the MIT-licensed Astronomy Engine.
+            Optional AstroLife AI chat sends your question and calculated chart facts to Supabase and Cloudflare.
           </p>
         </div>
 
