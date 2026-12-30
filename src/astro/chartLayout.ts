@@ -18,6 +18,10 @@ export function chartBodies(chart: DivisionalChart, natal: PlanetPosition[], tra
   }));
 }
 
+export function aspectHouses(id:PlanetId){
+  return id==='Mars'?[4,7,8]:id==='Jupiter'?[5,7,9]:id==='Saturn'?[3,7,10]:[7];
+}
+
 export function chartAspects(bodies: ChartBody[], western: boolean): Aspect[] {
   const natal = bodies.filter(b => !b.transit);
   const aspects: Aspect[] = [];
@@ -37,8 +41,7 @@ export function chartAspects(bodies: ChartBody[], western: boolean): Aspect[] {
     for (const source of natal) {
       // Full graha drishti, counting the source house as one. Nodes use the
       // opposition-only convention. Empty receiving houses are included.
-      const offsets = source.id === 'Mars' ? [4,7,8] : source.id === 'Jupiter' ? [5,7,9] :
-        source.id === 'Saturn' ? [3,7,10] : [7];
+      const offsets = aspectHouses(source.id);
       for (const n of offsets) {
         aspects.push({ source, targetHouse: (source.house + n - 2) % 12 + 1, label: n === 3 ? '3rd' : n + 'th' });
       }

@@ -8,9 +8,11 @@ import {RASHIS} from './constants';
 import {localStamp,slowChanges} from './timeline';
 import type {FullChartResult as Chart,PlanetPosition} from './types';
 import {pairReading,pairTone,transitBindu} from './vedAstro';
+import type {MonthReading} from './reportMonths';
+import {diagram,type Diagram} from './reportCharts';
 
 export type Block={title:string;lines:string[];date?:string};
-export type Section={label:string;title:string;intro:string;blocks:Block[]};
+export type Section={label:string;title:string;intro:string;blocks:Block[];months?:MonthReading[];returnChart?:Diagram};
 export function block(title:string,...lines:(string|undefined)[]):Block{
   return {title,lines:lines.filter((s):s is string=>!!s)};
 }
@@ -108,7 +110,7 @@ function nextChange(d:YearData,w:Slice){
   const phase=d.phases.find(p=>p.startMs===w.end);
   return phase?'On '+shortDate(phase.date)+', the period changes to '+phase.label+'.':'Personal timing ends at the edge of the calculated period table.';
 }
-function domain(c:Chart,data:YearData,topic:string,work:WorkContext){
+function domain(c:Chart,data:YearData,topic:string,work:WorkContext,months?:MonthReading[]){
   const ch=chapters.find(x=>x.id===topic)!;
   const {w,match,direct,relevance}=pickWindow(c,data.windows,topic);
   const {p,h}=match;
@@ -135,29 +137,45 @@ function domain(c:Chart,data:YearData,topic:string,work:WorkContext){
   const text=data.age<18?young[topic]:scenario.possibility+' '+(pressure?caution:'')+(response??(pressure?ch.caution:ch.action+'.'));
   const title=topics[topic]+(topic==='career'&&work!=='Exploring'?' · '+work:'');
   const evidence=foundation+' '+tie+skyLink+(bindu?' ('+bindu.points+'/8 bindus, '+bindu.tone+')':'')+'.';
-  return {...block(title+'   /   '+rangeText(w),text,evidence,nextChange(data,w)),date:w.date,relevance,area:topics[topic]};
+  const strongest=months?.flatMap(m=>m.highlights).filter(e=>e.receiving===ch.house||e.target===owner.id)
+    .sort((a,b)=>Number(b.receiving===ch.house)-Number(a.receiving===ch.house)||Number(b.kind==='contact')-Number(a.kind==='contact')||
+      Math.abs(Date.parse(a.iso)-w.start)-Math.abs(Date.parse(b.iso)-w.start))[0];
+  const check=strongest?'Related transit on '+shortDate(strongest.date)+' · '+strongest.headline+'. '+strongest.reading:nextChange(data,w);
+  const interpretation=strongest&&data.age>=18?scenario.possibility+' '+(caution||'')+nextChange(data,w):text;
+  return {...block(title+'   /   '+rangeText(w),interpretation,evidence,check),date:w.date,relevance,area:topics[topic]};
 }
-export function yearSections(c:Chart,d:YearData,work:WorkContext,focus?:string):Section[]{
+export function yearSections(c:Chart,d:YearData,work:WorkContext,focus?:string,months?:MonthReading[]):Section[]{
   const {year,phases,changes,age,windows}=d;
   const limited=c.reliability.limited;
   const label='Calendar year   /   '+year;
   const clock=planningClock(c.profile);
   const start=localStamp(clock,new Date(d.from));
-  const opening=windows[0].sky.map(p=>describeSky(c,p));
+  const opening=slowSky(c,d.from).map(p=>describeSky(c,p));
   const blocks:Block[]=[block('At the start of the reading',...opening)];
+  let returnChart:Diagram|undefined;
   if(!c.reliability.approximate){
     const solar=solarReturn(c,year);
+    returnChart=diagram('Solar return · '+solar.date,solar.asc,solar.planets,solar.munthaHouse);
     blocks.push(block('Birthday cycle · Varshaphal','Sidereal solar return on '+solar.date+' at '+solar.time+' local time. Annual ascendant · '+RASHIS[solar.asc].name+'.',...solar.description.slice(1)));
   }
   if(changes.length)blocks.push(block('Jupiter and Saturn · changes in local time',...changes.map(e=>shortDate(e.date)+'  '+e.time+'   '+e.title+
     (!e.house?'':'. Revisit '+houses[e.house].topic.toLowerCase()+'.'))));
   let priorPair='';
+  const events=months?.flatMap(m=>m.highlights)??[];
   for(const ph of phases){
     const ids=ph.label.split(' / ');
     const pair=ids.slice(0,2).join('/');
     const p=natal(c,ids[2]);
     const strength=c.shadbala.find(s=>s.planet===p.id);
-    const description=p.id+' in natal H'+p.houseNumber+' highlights '+houses[p.houseNumber].topic.toLowerCase()+'. '+ph.theme+
+    // Give each phase its own dated evidence. Prefer a transit to the active
+    // ruler, then a transit by that ruler or to its natal house.
+    const related=events.filter(e=>Date.parse(e.iso)>=ph.startMs&&Date.parse(e.iso)<ph.endMs);
+    const touch=related.find(e=>e.target===p.id)??related.find(e=>e.planet===p.id)??related.find(e=>e.receiving===p.houseNumber);
+    const end=shortDate(clock.localDate(new Date(ph.endMs-1)));
+    const scene=touch?shortDate(touch.date)+' · '+touch.headline+'.':
+      related.length?'First highlighted transit in this phase · '+shortDate(related[0].date)+' · '+related[0].headline+'.':
+      'Through '+end+', '+ph.theme.charAt(0).toLowerCase()+ph.theme.slice(1);
+    const description=p.id+' in natal H'+p.houseNumber+' highlights '+houses[p.houseNumber].topic.toLowerCase()+'. '+scene+
       (strength?' Estimated strength · '+strength.rupas.toFixed(1)+' / '+strength.requiredRupas.toFixed(1)+' reference rupas.':'');
     const [major,sub]=ids.map(id=>natal(c,id));
     const background=major.id+' sets a longer theme of '+houses[major.houseNumber].topic.toLowerCase()+' (H'+major.houseNumber+'). '+
@@ -167,9 +185,9 @@ export function yearSections(c:Chart,d:YearData,work:WorkContext,focus?:string):
   }
   if(!phases.length||phases.at(-1)!.endMs<d.until)blocks.push(block('Timing limit',c.reliability.approximate?'Birth time is uncertain. Personal period dates and the return chart are withheld.':'The Vimshottari table does not cover the entire year. No period has been extrapolated.'));
   const areas=limited?[]:[age<18||work==='Studying'||focus==='education'?'education':'career','money',age<18||focus==='community'?'community':'relationships','routine','family','purpose','travel']
-    .map(id=>domain(c,d,id,work)).sort((a,b)=>Number(b.area===topics[focus??''])-Number(a.area===topics[focus??''])||b.relevance-a.relevance);
+    .map(id=>domain(c,d,id,work,months)).sort((a,b)=>Number(b.area===topics[focus??''])-Number(a.area===topics[focus??''])||b.relevance-a.relevance);
   const title=year+' · '+(areas.length?areas[0].area: 'Sky changes');
-  const first:Section={title,label:'Age '+age+' on '+shortDate(start.date)+'   /   '+phases.length+' timed phases',
+  const first:Section={title,months,returnChart,label:'Age '+age+' on '+shortDate(start.date)+'   /   '+phases.length+' timed phases',
     intro:phases.length?'Read the three names as major, sub and smaller period. The first row starts at the opening of this reading. Each later row begins a new phase.':'The dates below are planetary movements. Personal timing is limited.',blocks};
   if(!areas.length)return [first];
   return [first,{label,title:'Seven areas of life',intro:'These dates highlight links between a topic, its period rulers and the sky. Windows can share a day when a shift happens partway through it. See the preceding timeline for the local time.',blocks:areas}];

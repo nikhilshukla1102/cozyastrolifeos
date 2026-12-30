@@ -9,6 +9,8 @@ import {loadPlan} from '../useYearPlan';
 import {DateField,YearInput} from './ReadingDate';
 import {PlanButton} from './PlanButton';
 import {fiveYearQuery} from '../astro/reportBook';
+import {ChartGallery} from './ReadingCharts';
+import {birthDiagrams} from '../astro/reportCharts';
 import type {ReportProps} from './LifeReportView';
 
 type Turn={assisted?:boolean;request:Request;answers:Forecast[];work:WorkContext};
@@ -224,6 +226,7 @@ export function KundaliChat(props:ReportProps & {initialTopic:string;yearMode:bo
       </section>
       {createPortal(<section className="print-life">
         <header><h1>CozyAstro · {chart.profile.name}</h1><p>{last.request.question} · {zone} · {chart.settings.ayanamsa} · {chart.settings.yearLength} days per dasha year</p></header>
+        <ChartGallery charts={birthDiagrams(chart)}/>
         {last.answers.map(({finding:r,steps,stages},i)=><article key={i}>
           <h2>{r.title} · {dates(r)}</h2><p>{r.summary}</p>
           {steps.map(s=><section key={s.title}><strong>{s.title}</strong>{s.body.map((b,k)=><p key={k}>{b}</p>)}</section>)}

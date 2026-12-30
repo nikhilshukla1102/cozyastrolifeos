@@ -16,15 +16,21 @@ export function localStamp(clock: ReturnType<typeof planningClock>, date: Date) 
 
 // Same ephemeris, ayanamsa and centered speed measurement as the chart.
 // Only evaluate the planet whose state changed during the sample interval.
-function position(ms: number, id: PlanetId, c: FullChartResult) {
+export function siderealLongitude(ms: number, id: PlanetId, c: FullChartResult) {
   const t = new Date(ms);
   const jd = dateToJulianDay(t);
   const body = BODY_LIST.find(x=>x.id === id)?.body;
   const tropical = body ? getBodyEcliptic(body,t).lon :
     (c.settings.nodeType === 'true' ? computeTrueNodeTropical(t) : computeMeanNodeTropical(jd)) + (id === 'Ketu' ? 180 : 0);
-  const sign = Math.floor(norm360(tropical-computeAyanamsa(jd,c.settings.ayanamsa))/30);
+  return norm360(tropical-computeAyanamsa(jd,c.settings.ayanamsa));
+}
+
+export function position(ms: number, id: PlanetId, c: FullChartResult) {
+  const body = BODY_LIST.find(x=>x.id === id)?.body;
+  const longitude=siderealLongitude(ms,id,c);
+  const sign=Math.floor(longitude/30);
   const retro = body ? signedDelta(getBodyEcliptic(body,new Date(ms+3600000)).lon,getBodyEcliptic(body,new Date(ms-3600000)).lon)<0 : false;
-  return {sign,retro};
+  return {sign,retro,longitude};
 }
 
 export function timelineFor(c: FullChartResult, year: number) {

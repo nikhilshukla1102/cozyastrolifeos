@@ -1,5 +1,7 @@
 import { KundaliChat } from './KundaliChat';
 import { ReportLibrary } from './ReportLibrary';
+import {ChartGallery} from './ReadingCharts';
+import {birthDiagrams} from '../astro/reportCharts';
 import { ReadingDate } from './ReadingDate';
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
@@ -72,6 +74,7 @@ function PrintReport({readings,chart,label,zone}:{readings:Finding[];chart:FullC
       <h1>{chart.profile.name} · Life report</h1><p>{label} · {readings[0].date} · Rules v{readingVersion}</p>
       <p>{timeNote(chart)} Traditional interpretations for reflection. The dates describe chart changes. They cannot guarantee life events.</p>
     </header>
+    <ChartGallery charts={birthDiagrams(chart)}/>
     {lifeChapters(chart).length>0 && <section><h2>Lifetime periods · Vimshottari</h2>
       {lifeChapters(chart).map(p=><p key={p.start}><strong>{p.start} – {p.end} · {p.lord}</strong> · {p.text}</p>)}</section>}
     {readings.map(r=><article key={r.id}>

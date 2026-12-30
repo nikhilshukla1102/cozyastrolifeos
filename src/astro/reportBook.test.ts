@@ -7,6 +7,9 @@ import {yearSections,yearWindows} from './reportYears';
 import {pairTone,transitBindu,yogaKaraka} from './vedAstro';
 import {periodAt,planningClock} from './chartGuidance';
 import {renderBook} from './reportPdf';
+import {signedDelta} from './timeAndAyanamsa';
+import {birthDiagrams,diagramCells} from './reportCharts';
+import {readMonths} from './reportMonths';
 
 const c=computeFullChart(SAMPLE_PROFILES[0]);
 const report=(ids:ReportId[],year=2032,chart=c)=>makeBook({chart,ids,year,work:'Exploring'});
@@ -63,8 +66,45 @@ test('custom five years include 35 areas and no duplicate first annual report',a
   assert.ok(book.sections.some(s=>s.title==='Dosha check'));
   assert.doesNotMatch(JSON.stringify(book),/undefined|NaN|Infinity/);
   assert.equal(book.sections.length,29);
+  const months=book.sections.flatMap(sec=>sec.months??[]);
+  assert.equal(months.length,60);
+  assert.equal(months[0].key,'2032-01');
+  assert.equal(months.at(-1)?.key,'2036-12');
+  assert.equal(new Set(months.map(m=>m.key)).size,60);
+  assert.equal(months[1].end-months[1].start,29*86400000);
+  assert.ok(new Set(months.map(m=>m.lead.reading+' '+m.basis)).size>=55);
+  const clock=planningClock(c.profile);
+  for(const [i,m] of months.entries()){
+    if(i)assert.equal(months[i-1].end,m.start);
+    assert.ok(m.highlights.length>=1&&m.highlights.length<=3);
+    assert.equal(m.chart?.bodies.length,9);
+    assert.equal(m.chart?.highlight,m.lead.house);
+    assert.equal(m.chart?.asc,c.ascendantSignIndex);
+    assert.match(m.periods[0],new RegExp(periodAt(c,new Date(m.start)).label));
+    for(const e of m.highlights){
+      const at=new Date(e.iso);
+      assert.equal(e.date,clock.localDate(at));
+      assert.equal(e.date.slice(0,7),m.key);
+      assert.ok(at.getTime()>=m.start&&at.getTime()<m.end);
+      assert.equal(e.period,periodAt(c,at).label);
+      const sky=computeTransits(at,c.settings,c.ascendantSignIndex).planets;
+      const p=sky.find(p=>p.id===e.planet)!;
+      assert.equal(p.houseNumber,e.house);
+      if(e.iso===m.lead.iso){
+        for(const body of m.chart!.bodies){
+          assert.equal(body.sign,sky.find(x=>x.id===body.id)!.signIndex);
+        }
+      }
+      if(e.kind==='contact'){
+        const target=c.planets.find(p=>p.id===e.target)!;
+        assert.ok(Math.abs(signedDelta(p.siderealLongitude+30*(e.distance!-1),target.siderealLongitude))<0.0001);
+        assert.equal(e.receiving,target.houseNumber);
+      }
+    }
+  }
   const pdf=await PDFDocument.load(await renderBook(book));
-  assert.ok(pdf.getPageCount()>=30);
+  assert.ok(pdf.getPageCount()>=90);
+  assert.equal(pdf.getPage(1).node.Annots()?.size(),90);
   assert.match(pdf.getTitle()!,/2032 – 2036/);
 });
 test('single report excludes other chapters and private birth notes',()=>{
@@ -77,6 +117,9 @@ test('birth-year windows start at birth, and readings adjust for children and di
   const start=yearWindows(c,+c.profile.date.slice(0,4));
   assert.equal(start.from,Date.parse(c.utcIso));
   const text=JSON.stringify(yearSections(c,start,'Exploring'));
+  const partial=readMonths(c,start,'Exploring');
+  assert.equal(partial[0].start,Date.parse(c.utcIso));
+  assert.equal(partial.length,13-Number(c.profile.date.slice(5,7)));
   assert.match(text,/Friendship/);
   assert.doesNotMatch(text,/Love & partnership/);
   const other=computeFullChart(SAMPLE_PROFILES[1]);
@@ -85,8 +128,27 @@ test('birth-year windows start at birth, and readings adjust for children and di
 test('unknown time withholds unstable houses and marriage dates',()=>{
   const uncertain=computeFullChart({...c.profile,unknownBirthTime:true});
   const b=report(['annual','traits','raj','dosha'],2032,uncertain);
+  assert.deepEqual(b.charts,[]);
+  assert.equal(b.sections[0].months?.length,12);
+  assert.ok(b.sections[0].months!.every(m=>!m.chart&&m.highlights.every(e=>!e.target&&!e.house)));
   assert.doesNotMatch(JSON.stringify(b),/\bH\d+\b|Muntha|bindus|rupas|\bD9\b/);
   assert.match(JSON.stringify(b),/stable|consistent/);
+});
+test('North Indian charts preserve all natal and divisional sign placements and highlight stable charts only',()=>{
+  const charts=birthDiagrams(c);
+  assert.equal(charts.length,4);
+  charts.forEach((d,i)=>{
+    const natal=c.divisionalCharts[(['D1','D9','D10','D2'] as const)[i]];
+    assert.equal(d.asc,natal.ascendantSignIndex);
+    assert.equal(d.bodies.length,9);
+    for(const b of d.bodies)assert.equal(b.house,natal.placements.find(p=>p.id===b.id)?.houseNumber);
+    const cells=diagramCells(d);
+    assert.equal(cells.length,12);
+    assert.equal(cells.flatMap(h=>h.labels).length,9);
+  });
+  const approx={...c,reliability:{...c.reliability,approximate:true,stableDivisions:['D1' as const]}};
+  assert.equal(birthDiagrams(approx).length,1);
+  assert.ok(birthDiagrams(approx)[0].bodies.every(b=>b.degree===undefined));
 });
 test('empty, pre-birth and overflowing year selections return explicit errors',()=>{
   assert.throws(()=>report([]),/at least/);

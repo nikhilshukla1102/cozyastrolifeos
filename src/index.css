@@ -439,7 +439,30 @@ button:not(:disabled), summary { cursor: pointer; }
 .report-option input {flex:none;accent-color:var(--accent);width:1rem;height:1rem;margin-top:.16rem;}
 .report-option:has(:checked) {border-color:var(--accent);background:var(--tone-lavender);}
 .report-option strong {display:block;margin-bottom:.2rem;font-weight:650;}
+.kundli-diagram {max-width:310px;width:100%;margin:0 auto;break-inside:avoid;text-align:center;font:600 .78rem/1.5 var(--font-sans);}
+.kundli-diagram svg {display:block;width:100%;height:auto;}
+.kundli-gallery {margin-block:.8rem;}
+.kundli-gallery>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:.8rem;margin-bottom:.6rem;}
+.month-picker {scroll-margin-top:5.5rem;}
+.month-options {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.35rem;max-width:31rem;}
+.month-options button {padding:.35rem .12rem;border-radius:12px;}
+.report-month {display:grid;gap:1rem;min-width:0;}
+.month-heading {display:grid;align-items:center;gap:1rem;}
+.month-heading>div:first-child {display:grid;gap:.65rem;}
+.phase-ledger {border-radius:16px;background:var(--tone-lavender);padding:.85rem;}
+.phase-ledger p {margin-top:.4rem;font-size:.8rem;}
+.month-entry {display:grid;gap:.35rem;border-top:1px solid var(--border-hairline);padding-top:.85rem;}
+.month-entry button {justify-self:start;}
+@media (min-width:760px) {.month-heading {grid-template-columns:1.3fr 1fr;}}
+@media (max-width:385px) {.month-options {grid-template-columns:repeat(4,minmax(0,1fr));}}
 @media print {
+  .print-life .kundli-gallery>div {grid-template-columns:1fr 1fr;}
+  .print-life .kundli-diagram {max-width:215pt;}
+  .print-life .report-month {break-before:page;gap:8pt;}
+  .print-life .month-heading {grid-template-columns:1.25fr 1fr;}
+  .print-life .report-month *,.print-life .kundli-gallery * {color:#302144;}
+  .print-life .kundli-diagram svg {print-color-adjust:exact;}
+  .print-life .kundli-gallery {break-inside:avoid;}
   .report-print article {break-before:page;}
   .report-print article section {break-inside:avoid;margin-top:10pt;}
 }
@@ -463,7 +486,7 @@ button:not(:disabled), summary { cursor: pointer; }
   .reading-hero>div { max-width:none; }
   .reading-hero>div>p { font-size:.65rem; margin-bottom:.1rem; max-width:75%; }
   .reading-hero h2 { font-size:1.55rem; margin-bottom:.15rem; }
-  .reading-hero .astro-small { position:absolute; bottom:-2px; right:0; font-size:.7rem; padding:0 .55rem; min-height:32px; }
+  .reading-hero .astro-small { font-size:.7rem; padding:0 .55rem; min-height:32px; }
   .reading-hero>div>p:last-of-type { max-width:55%; }
   .life-report> :not(:last-child) { margin-bottom:.65rem; }
 }

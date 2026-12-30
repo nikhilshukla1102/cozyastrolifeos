@@ -3,12 +3,14 @@ import {RASHIS} from './constants';
 import {buildLifeReport,lifeChapters,matchChapters,type Finding,type WorkContext} from './lifeReport';
 import {ageOn,block,contact,natal,pickWindow,rangeText,ruler,yearSections,yearWindows,type Block,type Section,type YearData} from './reportYears';
 import {transitBindu,yogaKaraka} from './vedAstro';
+import {birthDiagrams,type Diagram} from './reportCharts';
+import {readMonths,type MonthEvent} from './reportMonths';
 import type {FullChartResult as Chart,ClassicalPlanetId as Planet,PlanetPosition} from './types';
 
 export const catalogue=[
   ['life','Lifetime reading','Birth chart, strengths and major periods'],
-  ['annual','Year ahead','Seven areas and a timeline for one calendar year'],
-  ['five','Five-year forecast','Compare five calendar years and read each in detail'],
+  ['annual','Year ahead','Monthly readings, seven life areas and a solar return chart'],
+  ['five','Five-year forecast','60 monthly readings with dasha changes and transit charts'],
   ['raj','Raj Yog','Leadership combinations and which rulers are active'],
   ['luck','Luck meter','Ninth house, Jupiter and supporting factors'],
   ['dosha','Dosha check','Manglik, Kaal Sarp and Kemadruma'],
@@ -25,7 +27,7 @@ export const catalogue=[
 export type ReportId=typeof catalogue[number][0];
 export const groups=['Life & time','Chart patterns','Relationships','Everyday life'];
 export const groupIndex=(index:number)=>index<3?0:index<6?1:index<11?2:3;
-export interface Book {title:string;span:string;identity:string[];method:string[];sections:Section[]}
+export interface Book {title:string;span:string;identity:string[];method:string[];sections:Section[];charts:Diagram[]}
 export interface BookInput {chart:Chart;year:number;ids:ReportId[];work:WorkContext;focus?:string}
 export function fiveYearQuery(question:string,year:number){
   if(!/\b(?:five|5)[ -]years?\b/i.test(question)||/\b(?:last|previous|ago)\b/i.test(question))return;
@@ -186,13 +188,23 @@ export function makeBook(input:BookInput,progress:(message:string)=>void=()=>{})
   const snap=clock.noon(date).getTime()<data[0].from?clock.localDate(new Date(data[0].from+86400000)):date;
   const readings=buildLifeReport(c,snap,undefined,work);
   const minor=data[0].age<18;
-  const annual=yearSections(c,data[0],work,input.focus);
+  const includeMonths=ids.includes('annual')||ids.includes('five');
+  const covered=new Map<string,MonthEvent>();
+  function annualChapters(d:YearData){
+    if(includeMonths)progress('Matching transits with natal placements month by month · '+d.year);
+    const months=includeMonths?readMonths(c,d,work,input.focus,covered):undefined;
+    return yearSections(c,d,work,input.focus,months);
+  }
+  const annual=annualChapters(data[0]);
   const sections:Section[]=[];
   if(ids.includes('life'))sections.push(...life(c,readings,snap,minor));
   if(ids.includes('five')){
-    const years=[annual,...data.slice(1).map(d=>yearSections(c,d,work,input.focus))];
+    const years=[annual,...data.slice(1).map(annualChapters)];
     sections.push({label:'Five-year forecast',title:year+' – '+(year+4),intro:input.focus?'Your selected area appears first where available. Open each year to compare the dates and the reasons behind them.':'Compare the closest chart connections in each year. Each chapter includes its own timing and evidence.',
-      blocks:years.map(([first,areas])=>block(first.title,first.label,areas?.blocks[0].title,areas?.blocks[0].lines[0]??first.blocks[0].lines.join(' ')))},...years.flat());
+      blocks:years.map(([first,areas])=>{
+        const yearLead=first.months?.find(m=>m.lead.topic===input.focus)??first.months?.find(m=>m.periods.length>1)??first.months?.[0];
+        return block(first.title,first.label,areas?.blocks[0].title,yearLead?yearLead.name+' · '+yearLead.lead.headline+'. '+yearLead.lead.reading:first.blocks[0].lines.join(' '));
+      })},...years.flat());
   }else if(ids.includes('annual'))sections.push(...annual);
   for(const [id,title] of catalogue){
     if(!ids.includes(id)||['annual','five','life'].includes(id))continue;
@@ -208,7 +220,7 @@ export function makeBook(input:BookInput,progress:(message:string)=>void=()=>{})
       intro:c.reliability.limited?'House-based interpretation is unavailable for this birth time.':catalogue.find(x=>x[0]===id)![2].replace(/\.$/,'')+'.',blocks});
   }
   const p=c.profile,loc=p.planningPlace??p;
-  return {title:ids.length===1?titleOf(ids[0]):'Personal Kundli',span:count===1?String(year):year+' – '+(year+4),
+  return {charts:birthDiagrams(c),title:ids.length===1?titleOf(ids[0]):'Personal Kundli',span:count===1?String(year):year+' – '+(year+4),
     identity:[p.name,p.date+' · '+(p.unknownBirthTime?'Time unknown':p.time+(p.uncertaintyMinutes?' ± '+p.uncertaintyMinutes+' min':''))+' · '+p.placeName,p.timezoneId+' at birth · Reading times in '+loc.timezoneId],
     method:[c.settings.ayanamsa+' ayanamsa · '+c.settings.nodeType+' nodes · whole-sign houses · '+c.settings.yearLength+' days per dasha year.',
       c.reliability.approximate?'Birth time is uncertain. Personal period dates are withheld.':'D1 is the natal chart. H means house. D9 explores partnerships, D10 work and D2 resources. Strength estimates and bindus describe traditional rules.',
